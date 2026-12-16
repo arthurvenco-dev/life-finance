@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>life-finance — mockup do layout central</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#000; --line:#1c1c1c; --line-2:#2a2a2a;
+    --gold:#ff7a2f; --gold-soft:#e0461c; --gold-dim:rgba(255,122,47,.35); --hot:#ffd9a0; --violet:#6b4bd6;
+    --text:#e8e4dc; --muted:#8a857c;
+    --glass:rgba(20,22,28,.55); --glass-line:rgba(255,255,255,.08);
+    --mono:'JetBrains Mono',ui-monospace,monospace; --sans:'Inter',system-ui,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{background:#0b0b0b;color:var(--text);font-family:var(--sans)}
+  body{padding:32px;display:flex;flex-direction:column;gap:28px;align-items:center}
+  .caption{font-family:var(--mono);font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted)}
+  .row{display:flex;gap:32px;align-items:flex-start;flex-wrap:wrap;justify-content:center}
+
+  .screen{position:relative;background:var(--bg);overflow:hidden;border:1px solid #222}
+  .desktop{width:1280px;height:760px;border-radius:14px}
+  .mobile{width:390px;height:844px;border-radius:44px;border:10px solid #1a1a1a}
+
+  .frame-v{position:absolute;top:0;bottom:0;width:1px;background:var(--line)}
+  .frame-h{position:absolute;left:0;right:0;height:1px;background:var(--line)}
+  .hud{position:absolute;font-family:var(--mono);font-size:10.5px;letter-spacing:.22em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
+  .hud b{color:var(--gold);font-weight:500}
+  .brand{position:absolute;font-family:var(--mono);letter-spacing:.45em;text-transform:uppercase;color:var(--text);font-size:15px}
+  .brand span{color:var(--gold)}
+
+  canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab}
+  canvas:active{cursor:grabbing}
+  @keyframes bhspin{to{transform:rotate(-360deg)}}
+  .bh-spin{position:absolute;width:0;height:0;animation:bhspin 120s linear infinite}
+  @media (prefers-reduced-motion:reduce){.bh-spin{animation:none}}
+
+  .card{background:var(--glass);border:1px solid var(--glass-line);border-radius:14px;padding:14px 16px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+  .card .lbl{font-family:var(--mono);font-size:10px;letter-spacing:.24em;text-transform:uppercase;color:var(--muted);margin-bottom:8px;display:flex;justify-content:space-between}
+  .card .big{font-size:22px;font-weight:600;letter-spacing:-.01em}
+  .card .sub{font-size:12px;color:var(--muted);margin-top:2px}
+  .pos{color:#7fc79a}.neg{color:#e58a7a}
+  .kv{display:flex;justify-content:space-between;font-size:12.5px;padding:5px 0;border-top:1px solid rgba(255,255,255,.05)}
+  .kv:first-of-type{border-top:0}
+  .chk{display:flex;align-items:center;gap:8px;font-size:12.5px;padding:5px 0}
+  .box{width:13px;height:13px;border:1px solid var(--gold-soft);border-radius:3px;display:grid;place-items:center;font-size:9px;color:#000}
+  .box.on{background:var(--gold);border-color:var(--gold)}
+  .chk .v{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--muted)}
+  .goal{margin-top:8px}
+  .goal .t{display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:5px}
+  .goal .t span:last-child{font-family:var(--mono);font-size:11px;color:var(--gold)}
+  .bar{height:3px;background:rgba(255,255,255,.08);border-radius:2px;overflow:hidden}
+  .bar i{display:block;height:100%;background:linear-gradient(90deg,#b3201a,#ff6a2a 60%,#ffc36b)}
+
+  .fab{position:absolute;width:52px;height:52px;border-radius:50%;background:var(--gold);color:#111;display:grid;place-items:center;font-size:28px;font-weight:400;box-shadow:0 0 30px rgba(255,110,40,.55)}
+  .video-tag{position:absolute;font-family:var(--mono);font-size:9.5px;letter-spacing:.2em;color:#555;text-transform:uppercase}
+  .preview{position:absolute;pointer-events:none;transition:opacity .25s}
+</style>
+</head>
+<body>
+
+<div class="caption">life-finance · mockup do layout central · arraste ou use a roda do mouse para girar os raios</div>
+
+<div class="row">
+  <!-- DESKTOP -->
+  <div>
+    <div class="caption" style="margin-bottom:10px">Computador</div>
+    <div class="screen desktop" id="desk">
+      <canvas id="cDesk"></canvas>
+      <div class="frame-v" style="left:28px"></div><div class="frame-v" style="right:28px"></div>
+      <div class="frame-h" style="top:56px"></div><div class="frame-h" style="bottom:48px"></div>
+      <div class="brand" style="left:52px;top:20px">life<span>·</span>finance</div>
+      <div class="hud" style="left:50%;top:22px;transform:translateX(-50%)">| <b id="dHudN">01 / 05</b> |</div>
+      <div class="hud" style="right:52px;top:22px">| <span id="dHudT">Início</span> |</div>
+      <div class="hud" style="left:52px;bottom:18px">| Arthur · <b>Eu</b> / Casal |</div>
+      <div class="hud" style="right:52px;bottom:18px">| Dezembro 2026 |</div>
+      <div class="video-tag" style="left:50%;transform:translateX(-50%);top:650px">[ imagem de referência · girando no plano do disco ]</div>
+
+      <div style="position:absolute;left:52px;top:84px;width:280px;display:flex;flex-direction:column;gap:14px">
+        <div class="card">
+          <div class="lbl"><span>Resumo do mês</span><span>DEZ</span></div>
+          <div class="big">R$ 3.482,90</div>
+          <div class="sub">saldo do mês</div>
+          <div style="margin-top:10px">
+            <div class="kv"><span>Receitas</span><span class="pos">R$ 9.200,00</span></div>
+            <div class="kv"><span>Despesas</span><span class="neg">R$ 5.717,10</span></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="lbl"><span>Recorrentes</span><span>3 de 5</span></div>
+          <div class="chk"><div class="box on">✓</div>Aluguel<span class="v">05/12</span></div>
+          <div class="chk"><div class="box on">✓</div>Internet<span class="v">10/12</span></div>
+          <div class="chk"><div class="box on">✓</div>Spotify<span class="v">12/12</span></div>
+          <div class="chk"><div class="box"></div>Energia<span class="v">20/12</span></div>
+          <div class="chk"><div class="box"></div>Academia<span class="v">28/12</span></div>
+        </div>
+        <div class="card">
+          <div class="lbl"><span>Metas</span><span>3 ativas</span></div>
+          <div class="goal"><div class="t"><span>Viagem · casal</span><span>48%</span></div><div class="bar"><i style="width:48%"></i></div></div>
+          <div class="goal"><div class="t"><span>Reserva</span><span>41%</span></div><div class="bar"><i style="width:41%"></i></div></div>
+          <div class="goal"><div class="t"><span>Notebook</span><span>86%</span></div><div class="bar"><i style="width:86%"></i></div></div>
+        </div>
+      </div>
+
+      <div class="card preview" id="dPrev" style="right:60px;bottom:74px;width:260px"></div>
+      <div class="fab" style="right:52px;top:80px">+</div>
+    </div>
+  </div>
+
+  <!-- MOBILE -->
+  <div>
+    <div class="caption" style="margin-bottom:10px">Celular</div>
+    <div class="screen mobile" id="mob">
+      <canvas id="cMob"></canvas>
+      <div class="frame-v" style="left:14px"></div><div class="frame-v" style="right:14px"></div>
+      <div class="frame-h" style="top:58px"></div>
+      <div class="brand" style="left:26px;top:22px;font-size:12px;letter-spacing:.35em">life<span>·</span>finance</div>
+      <div class="hud" style="right:26px;top:24px;font-size:9.5px">| <b id="mHudN">01/05</b> · <span id="mHudT">Início</span> |</div>
+      <div class="video-tag" style="left:50%;top:70px;transform:translateX(-50%);font-size:8.5px">[ imagem de referência ]</div>
+
+      <div style="position:absolute;left:22px;right:22px;top:520px;display:flex;flex-direction:column;gap:10px">
+        <div class="card" style="padding:12px 14px">
+          <div class="lbl"><span>Resumo do mês</span><span>DEZ</span></div>
+          <div style="display:flex;justify-content:space-between;align-items:flex-end">
+            <div><div class="big" style="font-size:20px">R$ 3.482,90</div><div class="sub">saldo</div></div>
+            <div style="text-align:right;font-size:12px"><div class="pos">+ R$ 9.200,00</div><div class="neg">− R$ 5.717,10</div></div>
+          </div>
+        </div>
+        <div class="card" style="padding:12px 14px">
+          <div class="lbl"><span>Recorrentes</span><span>3 de 5</span></div>
+          <div class="chk"><div class="box"></div>Energia<span class="v">20/12</span></div>
+          <div class="chk"><div class="box"></div>Academia<span class="v">28/12</span></div>
+        </div>
+        <div class="card" style="padding:12px 14px">
+          <div class="lbl"><span>Metas</span><span>3 ativas</span></div>
+          <div class="goal" style="margin-top:2px"><div class="t"><span>Viagem · casal</span><span>48%</span></div><div class="bar"><i style="width:48%"></i></div></div>
+          <div class="goal"><div class="t"><span>Reserva</span><span>41%</span></div><div class="bar"><i style="width:41%"></i></div></div>
+        </div>
+      </div>
+      <div class="fab" style="right:26px;bottom:26px;width:48px;height:48px">+</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const TABS = [
+  {name:'Lançamentos', hint:'Últimos: Mercado R$ 182,40 · iFood R$ 54,90', extra:'Soltar extrato OFX/CSV'},
+  {name:'Relatórios',  hint:'Maior categoria: Moradia (38%)', extra:'Evolução: 6 meses'},
+  {name:'Metas',       hint:'Viagem 48% · Reserva 41%', extra:'3 metas ativas'},
+  {name:'Contas',      hint:'Nubank R$ 2.140 · Itaú R$ 5.380', extra:'Checklist: 3 de 5'},
+];
+const FIRE='255,110,40';
+const IMG={src:'buraco-negro.webp',w:1900,h:1382,hx:.582,hy:.499,tilt:-21,squash:.55};
+function addHole(host,cfg){
+  const w=cfg.imgW, h=w*IMG.h/IMG.w;
+  const mask=`radial-gradient(ellipse ${cfg.maskW}px ${cfg.maskH}px at ${cfg.cx*100}% ${cfg.cy*100}%, #000 45%, transparent 100%)`;
+  const wrap=document.createElement('div');
+  wrap.style.cssText=`position:absolute;inset:0;overflow:hidden;pointer-events:none;-webkit-mask-image:${mask};mask-image:${mask}`;
+  const T=document.createElement('div');
+  T.style.cssText=`position:absolute;left:${cfg.cx*100}%;top:${cfg.cy*100}%;width:0;height:0;transform:rotate(${IMG.tilt}deg) scaleY(${IMG.squash})`;
+  const S=document.createElement('div'); S.className='bh-spin';
+  const U=document.createElement('div');
+  U.style.cssText=`position:absolute;width:0;height:0;transform:scaleY(${1/IMG.squash}) rotate(${-IMG.tilt}deg)`;
+  const img=new Image(); img.src=IMG.src; img.alt='';
+  img.style.cssText=`position:absolute;max-width:none;width:${w}px;height:${h}px;left:${-IMG.hx*w}px;top:${-IMG.hy*h}px`;
+  U.appendChild(img); S.appendChild(U); T.appendChild(S); wrap.appendChild(T);
+  host.insertBefore(wrap,host.firstChild);
+}
+
+function scene(canvas, cfg){
+  addHole(canvas.parentElement,cfg);
+  const ctx=canvas.getContext('2d');
+  let W,H,dpr;
+  function size(){dpr=window.devicePixelRatio||1;W=canvas.clientWidth;H=canvas.clientHeight;canvas.width=W*dpr;canvas.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}
+  size();
+  const cx=()=>W*cfg.cx, cy=()=>H*cfg.cy;
+  const R=cfg.r;
+  const stars=Array.from({length:cfg.stars},()=>({x:Math.random(),y:Math.random(),a:Math.random()*.5}));
+  // seletor giratório
+  const step=cfg.step, base=cfg.base; // ângulo do raio ativo
+  let rot=-step, target=-step, drag=null;
+  const active=()=>{const k=Math.round(-target/step);return ((k%TABS.length)+TABS.length)%TABS.length};
+  function setTarget(t){
+    const max=0, min=-(TABS.length-1)*step;
+    target=Math.max(min,Math.min(max,t));
+  }
+  canvas.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,t:target};canvas.setPointerCapture(e.pointerId)});
+  canvas.addEventListener('pointermove',e=>{if(!drag)return;const d=cfg.dir==='right'?(e.clientY-drag.y):(drag.x-e.clientX);setTarget(drag.t - d*0.006)});
+  canvas.addEventListener('pointerup',()=>{if(!drag)return;drag=null;setTarget(Math.round(target/step)*step)});
+  canvas.addEventListener('wheel',e=>{e.preventDefault();setTarget(Math.round(target/step)*step-(Math.sign(e.deltaY))*step)},{passive:false});
+
+  function frame(){
+    rot+=(target-rot)*0.12;
+    ctx.clearRect(0,0,W,H);
+    // estrelas
+    for(const s of stars){ctx.fillStyle=`rgba(255,255,255,${s.a*.35})`;ctx.fillRect(s.x*W,s.y*H,1,1)}
+    const X=cx(),Y=cy();
+    // raios
+    const act=active();
+    const len=cfg.len;
+    TABS.forEach((t,i)=>{
+      const ang=base+(i*step+rot);
+      const dist=Math.abs(i*step+rot);
+      const vis=Math.max(0,1-dist/(step*3));
+      if(vis<=0.01)return;
+      const isA=i===act;
+      const x0=X+Math.cos(ang)*R, y0=Y+Math.sin(ang)*R;
+      const x1=X+Math.cos(ang)*len, y1=Y+Math.sin(ang)*len;
+      const lg=ctx.createLinearGradient(x0,y0,x1,y1);
+      lg.addColorStop(0,`rgba(255,236,210,${(isA?.95:.55)*vis})`);
+      lg.addColorStop(1,`rgba(${FIRE},${(isA?.22:.08)*vis})`);
+      ctx.strokeStyle=lg;ctx.lineWidth=isA?2:1;
+      if(isA){ctx.shadowColor='rgba(255,110,40,.95)';ctx.shadowBlur=14}
+      ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);ctx.stroke();ctx.shadowBlur=0;
+      // nó + rótulo
+      const lx=X+Math.cos(ang)*(len+10), ly=Y+Math.sin(ang)*(len+10);
+      ctx.fillStyle=`rgba(${FIRE},${vis})`;
+      ctx.beginPath();ctx.arc(lx,ly,isA?5:3,0,Math.PI*2);ctx.fill();
+      if(isA){ctx.strokeStyle='rgba(255,110,40,.55)';ctx.beginPath();ctx.arc(lx,ly,10,0,Math.PI*2);ctx.stroke()}
+      ctx.font=`${isA?500:400} ${cfg.font}px "JetBrains Mono", monospace`;
+      ctx.fillStyle=isA?`rgba(255,226,200,${vis})`:`rgba(160,152,140,${vis})`;
+      const label=(isA?'| ':'')+t.name.toUpperCase()+(isA?' |':'');
+      if(cfg.dir==='right'){ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText(label,lx+16,ly)}
+      else{ctx.textAlign='center';ctx.textBaseline='top';ctx.fillText(label,lx,ly+14)}
+      ctx.textAlign='left';
+    });
+    // arco-guia do seletor
+    ctx.strokeStyle='rgba(255,255,255,.06)';ctx.setLineDash([2,6]);
+    ctx.beginPath();ctx.arc(X,Y,len+10,base-step*2.2,base+step*2.2);ctx.stroke();ctx.setLineDash([]);
+    cfg.onActive&&cfg.onActive(act);
+    requestAnimationFrame(frame);
+  }
+  frame();
+}
+
+let lastD=-1,lastM=-1;
+scene(document.getElementById('cDesk'),{
+  cx:.5,cy:.5,r:60,stars:120,imgW:2100,maskW:620,maskH:330,dir:'right',
+  base:0,step:.36,len:420,font:12,
+  onActive(i){if(i===lastD)return;lastD=i;
+    document.getElementById('dHudN').textContent=String(i+2).padStart(2,'0')+' / 05';
+    document.getElementById('dHudT').textContent=TABS[i].name;
+    const p=document.getElementById('dPrev');
+    p.innerHTML=`<div class="lbl"><span>Prévia · ${TABS[i].name}</span><span>toque para abrir</span></div>
+      <div style="font-size:13px;line-height:1.5">${TABS[i].hint}</div>
+      <div class="sub" style="margin-top:6px;font-family:var(--mono);font-size:10.5px;letter-spacing:.08em">${TABS[i].extra}</div>`;
+  }
+});
+scene(document.getElementById('cMob'),{
+  cx:.5,cy:.24,r:34,stars:60,imgW:1150,maskW:230,maskH:190,dir:'down',
+  base:Math.PI/2,step:.34,len:210,font:10,
+  onActive(i){if(i===lastM)return;lastM=i;
+    document.getElementById('mHudN').textContent=String(i+2).padStart(2,'0')+'/05';
+    document.getElementById('mHudT').textContent=TABS[i].name;
+  }
+});
+</script>
+</body>
+</html>

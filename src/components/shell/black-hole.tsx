@@ -1,0 +1,124 @@
+import { memo, type CSSProperties } from 'react'
+import { type BackgroundConfig, type Stage, type StageLayout } from '@/config/background'
+import { stageOf } from '@/config/themes'
+import { useTheme } from '@/hooks/use-theme'
+import { useReducedMotion } from '@/hooks/use-media-query'
+import { cn } from '@/lib/utils'
+
+/**
+ * Fundo do app: a imagem de referência girando no plano do disco
+ * (desinclina → gira → reinclina, só CSS). Nas abas ela fica escurecida e desfocada.
+ */
+export const BlackHole = memo(function BlackHole({
+  layout,
+  dim,
+  scrolls = false,
+}: {
+  layout: StageLayout
+  dim: boolean
+  /** Celular, no Início: o fundo rola junto com a página em vez de ficar parado. */
+  scrolls?: boolean
+}) {
+  const theme = useTheme()
+  const stage = stageOf(theme, layout)
+  const reduced = useReducedMotion()
+  const bg = theme.background
+  const mask = `radial-gradient(ellipse ${stage.maskW * 100}vw ${stage.maskH * 100}vh at ${stage.cx * 100}% ${stage.cy * 100}%, #000 45%, transparent 100%)`
+
+  const wrapper: CSSProperties = {
+    WebkitMaskImage: bg.kind === 'image' ? mask : undefined,
+    maskImage: bg.kind === 'image' ? mask : undefined,
+    filter: dim ? 'var(--lf-bg-filter) brightness(var(--lf-bg-dim)) blur(var(--lf-bg-blur))' : 'var(--lf-bg-filter)',
+    transform: dim ? 'scale(1.04)' : 'none',
+    transition: 'filter var(--lf-dur-bg) var(--lf-ease), transform var(--lf-dur-bg) var(--lf-ease)',
+  }
+
+  return (
+    <div aria-hidden className={cn('pointer-events-none z-0 overflow-hidden', scrolls ? 'absolute inset-x-0 top-0 h-svh' : 'fixed inset-0')} style={wrapper}>
+      {bg.kind === 'image' ? (
+        <SpinningImage key={bg.src} layout={layout} stage={stage} bg={bg} />
+      ) : bg.kind === 'still' ? (
+        <StillImage key={bg.src} layout={layout} stage={stage} bg={bg} />
+      ) : (
+        <video
+          className="absolute inset-0 size-full object-cover"
+          src={bg.src}
+          poster={bg.poster}
+          autoPlay={!reduced}
+          muted
+          loop
+          playsInline
+        />
+      )}
+      {/* Quando rola com a página, a imagem se dissolve no fundo em vez de terminar numa linha */}
+      {scrolls ? <div className="absolute inset-x-0 bottom-0 h-1/3 bg-linear-to-b from-transparent to-(--lf-bg)" /> : null}
+    </div>
+  )
+})
+
+function SpinningImage({ layout, stage, bg }: { layout: StageLayout; stage: Stage; bg: BackgroundConfig }) {
+  if (bg.kind !== 'image') return null
+  const { src, width, height, hx, hy, tilt, squash, scale } = bg
+  const w = scale[layout] * 100 // em vw
+  const h = (w * height) / width
+
+  return (
+    <div
+      className="absolute size-0"
+      style={{
+        left: `${stage.cx * 100}%`,
+        top: `${stage.cy * 100}%`,
+        transform: `rotate(${tilt}deg) scaleY(${squash})`,
+      }}
+    >
+      <div className="lf-spin absolute size-0">
+        <div className="absolute size-0" style={{ transform: `scaleY(${1 / squash}) rotate(${-tilt}deg)` }}>
+          <img
+            src={src}
+            alt=""
+            decoding="async"
+            fetchPriority="high"
+            draggable={false}
+            className="absolute max-w-none select-none"
+            style={{ width: `${w}vw`, height: `${h}vw`, left: `${-hx * w}vw`, top: `${-hy * h}vw` }}
+          />
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** Imagem parada cobrindo a tela, com o ponto focal sobre a origem dos raios e uma respiração lenta. */
+function StillImage({ layout, stage, bg }: { layout: StageLayout; stage: Stage; bg: BackgroundConfig }) {
+  if (bg.kind !== 'still') return null
+  const { src, width, height, fx, fy, cover, frame } = bg
+  const k = cover[layout]
+  const fh = frame?.[layout]
+  // Quadro: altura fixa e laterais fundidas. Senão, largura que cobre a tela nos dois sentidos.
+  const w = fh ? `${((fh * 100 * width) / height).toFixed(2)}vh` : `max(${k * 100}vw, ${((k * 100 * width) / height).toFixed(2)}vh)`
+  const fade = fh ? 'linear-gradient(90deg, transparent, #000 32%, #000 68%, transparent)' : undefined
+  return (
+    <>
+      <div className="absolute" style={{ left: `${stage.cx * 100}%`, top: `${stage.cy * 100}%` }}>
+        <img
+          src={src}
+          alt=""
+          decoding="async"
+          fetchPriority="high"
+          draggable={false}
+          className="lf-breathe absolute max-w-none select-none"
+          style={{
+            width: w,
+            aspectRatio: `${width} / ${height}`,
+            transform: `translate(${-fx * 100}%, ${-fy * 100}%)`,
+            transformOrigin: `${fx * 100}% ${fy * 100}%`,
+            WebkitMaskImage: fade,
+            maskImage: fade,
+          }}
+        />
+      </div>
+      {/* Vinheta: escurece as bordas para o texto do HUD ler bem */}
+      <div className="absolute inset-0" style={{ background: 'var(--lf-vignette)' }} />
+    </>
+  )
+}

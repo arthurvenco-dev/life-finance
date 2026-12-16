@@ -1,0 +1,161 @@
+/*
+ * life-finance — design tokens · direção "Observatório" (preto e branco)
+ * Tudo é tinta sobre o escuro: preto, branco-papel e cinzas. Sem cor de destaque:
+ * o destaque é o próprio branco, e a hierarquia vem do contraste, da tipografia
+ * (serifa de display para títulos e valores, mono para o HUD) e das marcas de mira.
+ * Para uma mudança radical de visual, comece por este arquivo.
+ * O canvas dos raios lê --lf-ray-*, --lf-signal-rgb e --lf-signal em tempo de execução.
+ */
+:root {
+  /* Base */
+  --lf-bg: #000;
+  --lf-line: #1a1a1a;
+  --lf-line-strong: #333;
+  --lf-text: #ecebe7;            /* branco-papel, não branco puro */
+  --lf-muted: #8d8c88;
+  --lf-faint: #52514e;
+
+  /* Sinal: o "destaque" do app é o branco */
+  --lf-signal: #f6f5f1;
+  --lf-signal-rgb: 246, 245, 241;
+  --lf-pos: #f6f5f1;             /* entradas: branco cheio */
+  --lf-neg: #9a9995;             /* saídas: cinza (o sinal − diz o resto) */
+  --lf-danger: #d9534a;          /* só erros e exclusão */
+
+  /* Raios: branco → cinza → grafite */
+  --lf-ray-1: #ffffff;
+  --lf-ray-2: #d6d5d1;
+  --lf-ray-3: #8d8c88;
+  --lf-ray-4: #3a3937;
+
+  /* Texto sobre o botão principal */
+  --lf-primary-ink: #050505;
+
+  /* Gráficos: cinco tons */
+  --lf-chart-1: #f6f5f1;
+  --lf-chart-2: #bdbcb8;
+  --lf-chart-3: #8d8c88;
+  --lf-chart-4: #5f5e5b;
+  --lf-chart-5: #3a3937;
+
+  /* Cor das categorias: o cinza calculado puxa um pouco para esta tinta */
+  --lf-category-tint: #f6f5f1;
+
+  /* Barras de progresso: branco sólido sobre trilho riscado */
+  --lf-bar: var(--lf-signal);
+  --lf-track: repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.1) 0 1px, transparent 1px 5px);
+
+  /* Superfícies: placa escura quase opaca, filete fino */
+  --lf-glass: rgba(10, 10, 10, 0.72);
+  --lf-glass-strong: rgba(8, 8, 8, 0.94);
+  --lf-glass-line: rgba(255, 255, 255, 0.1);
+  --lf-glass-blur: 8px;
+  --lf-tick: rgba(255, 255, 255, 0.55); /* marcas de mira nos cantos */
+  --lf-tick-size: 7px;
+
+  /* Brilhos */
+  --lf-glow-fab: 0 0 0 1px rgba(255, 255, 255, 0.9), 0 0 28px rgba(var(--lf-signal-rgb), 0.35);
+  --lf-glow-focus: 0 0 0 2px #000, 0 0 0 3px var(--lf-signal);
+
+  /* Tipografia */
+  --lf-font-display: 'Instrument Serif', 'Times New Roman', serif;
+  --lf-font-sans: 'Geist Variable', system-ui, sans-serif;
+  --lf-font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+  --lf-hud-size: 10.5px;
+  --lf-hud-tracking: 0.22em;
+  --lf-brand-tracking: 0.45em;
+
+  /* Moldura */
+  --lf-frame-x: 14px;
+  --lf-frame-top: 58px;
+  --lf-frame-bottom: 0px;
+  --lf-gutter: 22px;
+
+  /* Fundo nas abas */
+  --lf-bg-dim: 0.28;
+  --lf-bg-blur: 14px;
+  /* Filtro da imagem do buraco negro: tudo em tons de cinza */
+  --lf-bg-filter: grayscale(1) contrast(1.12) brightness(1.02);
+  /* Vinheta sobre imagens paradas (temas com gravura/foto) */
+  --lf-vignette: none;
+
+  /* Movimento */
+  --lf-dur-launch: 480ms;
+  --lf-dur-page: 320ms;
+  --lf-dur-bg: 600ms;
+  --lf-spin: 120s;
+  --lf-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --lf-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --lf-breathe: 48s;
+}
+
+/*
+ * Outros temas: um bloco [data-theme="id"] sobrescreve só os tokens que mudam.
+ * O id precisa existir em src/config/themes.ts.
+ */
+
+/*
+ * Paraíso: a gravura de Doré. Sépia rosado sobre um fundo de nanquim quente;
+ * o destaque é a luz creme-rosada que sai dos anjos.
+ */
+:root[data-theme="paraiso"] {
+  --lf-bg: #120e0d;
+  --lf-line: #2a2220;
+  --lf-line-strong: #4a3d39;
+  --lf-text: #f2e6dd;
+  --lf-muted: #b09a91;
+  --lf-faint: #6f5d57;
+
+  --lf-signal: #f6dccb;
+  --lf-signal-rgb: 246, 220, 203;
+  --lf-pos: #f6dccb;
+  --lf-neg: #a8908a;
+  --lf-danger: #d9725c;
+  --lf-primary-ink: #1d1311;
+
+  --lf-ray-1: #fffaf4;
+  --lf-ray-2: #f6dccb;
+  --lf-ray-3: #c79d8b;
+  --lf-ray-4: #6e504a;
+
+  --lf-chart-1: #f6dccb;
+  --lf-chart-2: #d8b3a3;
+  --lf-chart-3: #b08a7d;
+  --lf-chart-4: #84675f;
+  --lf-chart-5: #574440;
+  --lf-category-tint: #e7b9a4;
+
+  --lf-bar: linear-gradient(90deg, #c79d8b, #f6dccb);
+  --lf-track: repeating-linear-gradient(-45deg, rgba(246, 220, 203, 0.12) 0 1px, transparent 1px 5px);
+
+  --lf-glass: rgba(26, 19, 17, 0.7);
+  --lf-glass-strong: rgba(22, 16, 15, 0.95);
+  --lf-glass-line: rgba(246, 220, 203, 0.14);
+  --lf-tick: rgba(246, 220, 203, 0.6);
+
+  --lf-glow-fab: 0 0 0 1px rgba(246, 220, 203, 0.9), 0 0 32px rgba(246, 220, 203, 0.45);
+  --lf-glow-focus: 0 0 0 2px #120e0d, 0 0 0 3px var(--lf-signal);
+
+  --lf-bg-dim: 0.34;
+  --lf-bg-filter: contrast(1.06) saturate(0.92);
+  --lf-vignette: radial-gradient(ellipse 75% 70% at 52% 42%, transparent 40%, rgba(18, 14, 13, 0.55) 80%, rgba(18, 14, 13, 0.9) 100%);
+}
+
+/* Paraíso no celular: os raios ficam sobre a parte clara da gravura, então o texto é preto */
+@media (max-width: 1023px) {
+  :root[data-theme="paraiso"] {
+    --lf-ray-label-on: #120b0a;
+    --lf-ray-label-off: #2e211e;
+    --lf-ray-label-glow: rgba(255, 246, 238, 0.85);
+  }
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --lf-frame-x: 28px;
+    --lf-frame-top: 56px;
+    --lf-frame-bottom: 48px;
+    --lf-gutter: 52px;
+  }
+}
+
