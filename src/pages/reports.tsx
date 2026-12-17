@@ -8,7 +8,8 @@ import { Progress } from '@/components/ui/progress'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useDB } from '@/data/store'
 import { useMe } from '@/hooks/session-context'
-import { byCategory, mine, monthTransactions, summarize } from '@/lib/finance'
+import { byCategory, isApplication, mine, monthTransactions, summarize } from '@/lib/finance'
+import type { Transaction } from '@/data/types'
 import { addMonths, daysInMonth, formatBRL, monoColor, monthLabel, monthShort, percent } from '@/lib/format'
 
 const AVG_MONTHS = 6
@@ -26,7 +27,12 @@ const flowConfig = {
   saidas: { label: 'Saídas', color: 'var(--lf-neg)' },
 } satisfies ChartConfig
 
-type FlowPoint = { label: string; tip: string; entradas: number; saidas: number }
+type FlowPoint = { label: string; tip: string; entradas: number; saidas: number; investido: number }
+
+/** Aplicações (compra de ações, CDB...) do conjunto, em reais. Já estão nas saídas; aqui só o destaque. */
+function invested(txs: readonly Transaction[]) {
+  return txs.filter(isApplication).reduce((sum, t) => sum + t.amount, 0) / 100
+}
 
 function money(value: unknown, label: string) {
   return (
@@ -68,23 +74,29 @@ export default function ReportsPage() {
         tip: `Dia ${i + 1}`,
         entradas: 0,
         saidas: 0,
+        investido: 0,
       }))
       for (const t of monthTx) {
         const d = days[Number(t.date.slice(8, 10)) - 1]
         if (!d) continue
         if (t.type === 'receita') d.entradas += t.amount / 100
-        else d.saidas += t.amount / 100
+        else {
+          d.saidas += t.amount / 100
+          if (isApplication(t)) d.investido += t.amount / 100
+        }
       }
       return days
     }
     const n = period === 'semestre' ? 6 : 12
     return Array.from({ length: n }, (_, i) => {
       const m = addMonths(month, i - n + 1)
-      const s = summarize(monthTransactions(scoped, m))
-      return { label: monthShort(m), tip: monthLabel(m), entradas: s.income / 100, saidas: s.expense / 100 }
+      const txs = monthTransactions(scoped, m)
+      const s = summarize(txs)
+      return { label: monthShort(m), tip: monthLabel(m), entradas: s.income / 100, saidas: s.expense / 100, investido: invested(txs) }
     })
   }, [period, month, monthTx, scoped])
-  const flowTotals = flow.reduce((acc, p) => ({ in: acc.in + p.entradas, out: acc.out + p.saidas }), { in: 0, out: 0 })
+  const flowTotals = flow.reduce((acc, p) => ({ in: acc.in + p.entradas, out: acc.out + p.saidas, inv: acc.inv + p.investido }), { in: 0, out: 0, inv: 0 })
+  const left = flowTotals.in - flowTotals.out
   const periodNote =
     period === 'mes' ? `Por dia, em ${monthLabel(month)}` : period === 'semestre' ? 'Últimos 6 meses' : 'Últimos 12 meses'
 
@@ -153,8 +165,13 @@ export default function ReportsPage() {
           <dl aria-label="Totais do período" className="grid grid-cols-3 gap-2">
             <FlowTotal label="Entradas" value={flowTotals.in} className="text-pos" />
             <FlowTotal label="Saídas" value={flowTotals.out} className="text-neg" />
-            <FlowTotal label="Saldo" value={flowTotals.in - flowTotals.out} className={flowTotals.in - flowTotals.out >= 0 ? 'text-pos' : 'text-neg'} />
+            <FlowTotal label="Saldo" value={left} className={left >= 0 ? 'text-pos' : 'text-neg'} />
           </dl>
+          {flowTotals.inv > 0 ? (
+            <p className="text-xs text-muted-foreground">
+              As saídas incluem {formatBRL(Math.round(flowTotals.inv * 100))} aplicados em investimentos.
+            </p>
+          ) : null}
         </CardContent>
       </Card>
 

@@ -11,7 +11,7 @@ export function monthTransactions(txs: readonly Transaction[], month: string) {
   return txs.filter((t) => monthOf(t.date) === month)
 }
 
-/** Aplicação em investimento: o dinheiro só mudou de lugar, então não é gasto nem mexe no saldo do mês. */
+/** Aplicação em investimento: conta como saída e baixa o saldo (o dinheiro saiu da conta) e soma na aba Investimentos. */
 export function isApplication(t: Transaction) {
   return t.type === 'despesa' && !!t.investmentId
 }
@@ -21,7 +21,7 @@ export function summarize(txs: readonly Transaction[]) {
   let expense = 0
   for (const t of txs) {
     if (t.type === 'receita') income += t.amount
-    else if (!isApplication(t)) expense += t.amount
+    else expense += t.amount
   }
   return { income, expense, balance: income - expense }
 }
@@ -46,7 +46,7 @@ export function goalProgress(goal: Goal, db: DB) {
 export function byCategory(txs: readonly Transaction[], type: Transaction['type'] = 'despesa') {
   const map = new Map<string, number>()
   for (const t of txs) {
-    if (t.type !== type || isApplication(t)) continue
+    if (t.type !== type) continue
     map.set(t.categoryId, (map.get(t.categoryId) ?? 0) + t.amount)
   }
   return [...map.entries()].map(([categoryId, total]) => ({ categoryId, total })).toSorted((a, b) => b.total - a.total)

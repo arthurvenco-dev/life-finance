@@ -36,7 +36,7 @@ export interface Transaction {
   /** Recorrente que este lançamento quita. */
   recurringId?: string
   /**
-   * Investimento ligado. Despesa = aplicação: fica fora das saídas e do saldo do mês.
+   * Investimento ligado. Despesa = aplicação: conta como saída e no saldo, e soma na aba Investimentos.
    * Receita = resgate: conta como entrada normalmente.
    */
   investmentId?: string
