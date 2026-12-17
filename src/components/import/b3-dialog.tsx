@@ -28,9 +28,14 @@ function findExisting(list: Investment[], pos: B3Position) {
   return list.find((i) => i.type === pos.type && normalizeText(i.name) === normalizeText(pos.name))
 }
 
+/** Ativos que entram: os ainda aplicados e os vendidos/resgatados no período. */
+function importable(positions: B3Position[]) {
+  return positions.filter((p) => (p.closed ? p.soldCost > 0 : p.invested > 0))
+}
+
 /**
- * Importa o Extrato de Movimentação da B3 (PDF) para a aba Investimentos:
- * um investimento por ativo que ainda está aplicado, com o custo (preço médio) como valor aplicado.
+ * Importa o Extrato de Movimentação da B3 (PDF) para a aba Investimentos, um investimento por ativo:
+ * os aplicados com o custo (preço médio); os vendidos marcados como vendidos, com custo, valor da venda e resultado.
  */
 export default function B3Dialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const db = useDB()
@@ -53,8 +58,7 @@ export default function B3Dialog({ open, onOpenChange }: { open: boolean; onOpen
     setStep({ kind: 'file', reading: true })
     try {
       const statement = await parseB3PDF(file)
-      const open = statement.positions.filter((p) => !p.closed && p.invested > 0)
-      setStep({ kind: 'review', statement, selected: new Set(open.map((p) => p.key)) })
+      setStep({ kind: 'review', statement, selected: new Set(importable(statement.positions).map((p) => p.key)) })
     } catch (err) {
       setStep({ kind: 'file', error: err instanceof PdfReadError ? err.message : 'Não consegui ler esse extrato.' })
     }
@@ -64,10 +68,26 @@ export default function B3Dialog({ open, onOpenChange }: { open: boolean; onOpen
     if (step.kind !== 'review') return
     let created = 0
     let updated = 0
-    for (const pos of step.statement.positions) {
-      if (pos.closed || !step.selected.has(pos.key)) continue
+    for (const pos of importable(step.statement.positions)) {
+      if (!step.selected.has(pos.key)) continue
       const existing = findExisting(mineList, pos)
-      if (existing) {
+      if (pos.closed) {
+        // vendido: custo em "aplicado", valor atual 0 e o valor da venda guardado
+        const sold = { invested: pos.soldCost, balance: 0, balanceDate: pos.lastDate, soldDate: pos.lastDate, soldValue: pos.soldValue }
+        if (existing) {
+          updateInvestment(existing.id, sold)
+          updated++
+        } else {
+          addInvestment({ ownerId: me, name: pos.name, type: pos.type, institution: pos.institution, ...sold })
+          created++
+        }
+        continue
+      }
+      if (existing?.soldDate) {
+        // comprado de novo depois de vendido: volta a ser um investimento aberto
+        updateInvestment(existing.id, { invested: pos.invested, balance: pos.invested, balanceDate: pos.lastDate, soldDate: undefined, soldValue: undefined })
+        updated++
+      } else if (existing) {
         // o custo vem do extrato; o valor atual anda junto com a diferença de custo
         const before = existing.invested ?? existing.balance
         updateInvestment(existing.id, {
@@ -154,7 +174,7 @@ function Review({
   onToggle: (key: string) => void
 }) {
   const open = statement.positions.filter((p) => !p.closed && p.invested > 0)
-  const closed = statement.positions.filter((p) => p.closed)
+  const closed = statement.positions.filter((p) => p.closed && p.soldCost > 0)
   return (
     <div className="flex max-h-[60svh] flex-col gap-4 overflow-y-auto">
       <section aria-labelledby="b3-abertos" className="flex flex-col gap-2">
@@ -190,11 +210,33 @@ function Review({
       </section>
 
       {closed.length ? (
-        <section aria-labelledby="b3-vendidos" className="flex flex-col gap-1">
+        <section aria-labelledby="b3-vendidos" className="flex flex-col gap-2">
           <h3 id="b3-vendidos" className="hud text-[10px]">
             Vendidos ou resgatados ({closed.length})
           </h3>
-          <p className="text-sm text-muted-foreground">{closed.map((p) => p.name).join(', ')}. Não entram na aba.</p>
+          <ul className="flex flex-col divide-y divide-border rounded-lg border border-border">
+            {closed.map((p) => {
+              const result = p.soldValue - p.soldCost
+              return (
+                <li key={p.key} className="flex items-center gap-3 px-3 py-2.5">
+                  <Checkbox checked={selected.has(p.key)} onCheckedChange={() => onToggle(p.key)} aria-label={`Importar ${p.name}`} />
+                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="flex flex-wrap items-center gap-2 text-sm">
+                      <span className="truncate">{p.name}</span>
+                      <Badge variant="outline">{INVESTMENT_TYPES[p.type]}</Badge>
+                      <Badge variant="secondary">{findExisting(existing, p) ? 'Atualiza' : 'Vendido'}</Badge>
+                    </span>
+                    <span className="truncate text-xs text-muted-foreground">
+                      custou {formatBRL(p.soldCost)} · vendido por {formatBRL(p.soldValue)} em {dayMonth(p.lastDate)}
+                    </span>
+                  </div>
+                  <span className={`text-sm whitespace-nowrap tabular-nums ${result >= 0 ? 'text-pos' : 'text-neg'}`}>
+                    {result >= 0 ? '+' : '−'} {formatBRL(Math.abs(result))}
+                  </span>
+                </li>
+              )
+            })}
+          </ul>
         </section>
       ) : null}
 

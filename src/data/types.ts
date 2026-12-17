@@ -87,6 +87,9 @@ export interface Investment {
   balanceDate: string
   source: 'manual' | 'openfinance'
   externalId?: string
+  /** Vendido/resgatado por inteiro: data e valor da venda. O valor atual fica 0 e o resultado é soldValue − invested. */
+  soldDate?: string
+  soldValue?: number
 }
 
 /** Regra aprendida com correções: descrição normalizada contém `pattern` → categoria. */

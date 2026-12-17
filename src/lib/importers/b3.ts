@@ -31,8 +31,11 @@ export type B3Position = {
   /** Custo do que ainda está aplicado (preço médio), em centavos. */
   invested: number
   lastDate: string
-  /** Vendido/resgatado por inteiro: não entra na aba. */
+  /** Vendido/resgatado por inteiro. */
   closed: boolean
+  /** Custo do que foi vendido e quanto as vendas renderam (centavos), somando todas as vendas do período. */
+  soldCost: number
+  soldValue: number
 }
 
 export type B3Statement = {
@@ -242,6 +245,14 @@ export function buildB3Positions(rows: B3Row[]): { positions: B3Position[]; inco
   const book = new Map<string, B3Position>()
   let income = 0
 
+  // última venda/resgate de cada ativo (para saber se um resgate de renda fixa encerra a posição)
+  const lastOut = new Map<string, B3Row>()
+  for (const { r } of chronological) {
+    if (r.direction !== 'out' || INCOME.test(r.movement) || !TRADE.test(r.movement) || !r.value || !r.quantity) continue
+    const a = identifyAsset(r.product, r.institution)
+    if (a) lastOut.set(a.key, r)
+  }
+
   for (const { r } of chronological) {
     if (INCOME.test(r.movement)) {
       if (r.direction === 'in' && r.value) income += r.value
@@ -256,13 +267,19 @@ export function buildB3Positions(rows: B3Row[]): { positions: B3Position[]; inco
 
     const pos =
       book.get(asset.key) ??
-      ({ key: asset.key, name: asset.name, type: asset.type, institution: titleCase(r.institution), quantity: 0, invested: 0, lastDate: r.date, closed: false } satisfies B3Position)
+      ({ key: asset.key, name: asset.name, type: asset.type, institution: titleCase(r.institution), quantity: 0, invested: 0, lastDate: r.date, closed: false, soldCost: 0, soldValue: 0 } satisfies B3Position)
     if (r.direction === 'in') {
       pos.quantity += r.quantity
       pos.invested += r.value
     } else if (pos.quantity > 0) {
-      const sold = Math.min(r.quantity, pos.quantity)
-      pos.invested -= Math.round((pos.invested * sold) / pos.quantity)
+      // Renda fixa: a cota valoriza, então o último resgate que cobre todo o custo é resgate total mesmo com menos cotas.
+      const fullRedeem = (pos.type === 'renda_fixa' || pos.type === 'tesouro') && lastOut.get(asset.key) === r && r.value >= pos.invested
+      const sold = fullRedeem ? pos.quantity : Math.min(r.quantity, pos.quantity)
+      const cost = Math.round((pos.invested * sold) / pos.quantity)
+      pos.invested -= cost
+      pos.soldCost += cost
+      // venda maior que a posição (compra antes do período): só a parte conhecida conta
+      pos.soldValue += fullRedeem ? r.value : Math.round((r.value * sold) / r.quantity)
       pos.quantity -= sold
     } else {
       continue // venda de algo comprado antes do período do extrato

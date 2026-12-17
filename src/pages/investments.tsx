@@ -34,7 +34,11 @@ export default function InvestmentsPage() {
   const { me } = useMe()
   const [dialog, setDialog] = useState<DialogState>(null)
   const [b3Open, setB3Open] = useState(false)
-  const list = mine(db.investments, me).toSorted((a, b) => b.balance - a.balance)
+  const all = mine(db.investments, me)
+  // os vendidos ficam numa lista própria e fora dos totais
+  const list = all.filter((i) => !i.soldDate).toSorted((a, b) => b.balance - a.balance)
+  const sold = all.filter((i) => i.soldDate).toSorted((a, b) => (b.soldDate ?? '').localeCompare(a.soldDate ?? ''))
+  const soldResult = sold.reduce((s, i) => s + (i.soldValue ?? 0) - (i.invested ?? 0), 0)
 
   const total = list.reduce((s, i) => s + i.balance, 0)
   const withInvested = list.filter((i) => i.invested !== undefined)
@@ -62,7 +66,7 @@ export default function InvestmentsPage() {
         </>
       }
     >
-      {list.length === 0 ? (
+      {all.length === 0 ? (
         <Card>
           <CardContent>
             <Empty>
@@ -138,6 +142,42 @@ export default function InvestmentsPage() {
                   </CardContent>
                 </Card>
               ))}
+              {list.length === 0 ? <p className="text-sm text-muted-foreground">Nada aplicado no momento.</p> : null}
+
+              {sold.length ? (
+                <>
+                  <h2 id="vendidos" className="hud mt-4 flex justify-between gap-3 text-[10px]">
+                    <span>Vendidos ({sold.length})</span>
+                    <span className={soldResult >= 0 ? 'text-pos' : 'text-neg'}>
+                      resultado {soldResult >= 0 ? '+' : '−'} {formatBRL(Math.abs(soldResult))}
+                    </span>
+                  </h2>
+                  <ul aria-labelledby="vendidos" className="flex flex-col divide-y divide-border rounded-xl border border-border bg-card/60">
+                    {sold.map((inv) => {
+                      const result = (inv.soldValue ?? 0) - (inv.invested ?? 0)
+                      return (
+                        <li key={inv.id} className="flex items-center gap-3 px-4 py-3">
+                          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                            <span className="flex flex-wrap items-center gap-2 text-sm">
+                              <span className="truncate">{inv.name}</span>
+                              <Badge variant="outline">{INVESTMENT_TYPES[inv.type]}</Badge>
+                            </span>
+                            <span className="truncate text-xs text-muted-foreground">
+                              custou {formatBRL(inv.invested ?? 0)} · vendido por {formatBRL(inv.soldValue ?? 0)} em {dayMonth(inv.soldDate ?? inv.balanceDate)}
+                            </span>
+                          </div>
+                          <span className={`text-sm whitespace-nowrap tabular-nums ${result >= 0 ? 'text-pos' : 'text-neg'}`}>
+                            {result >= 0 ? '+' : '−'} {formatBRL(Math.abs(result))}
+                          </span>
+                          <Button variant="ghost" size="icon-sm" aria-label={`Editar ${inv.name}`} onClick={() => setDialog({ investment: inv })}>
+                            <Pencil />
+                          </Button>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </>
+              ) : null}
             </section>
 
             <section aria-labelledby="por-tipo" className="flex flex-col gap-3">

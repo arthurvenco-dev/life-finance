@@ -372,7 +372,7 @@ function ReviewStep({
       const applied = rows.filter((r) => r.type === 'despesa').reduce((sum, r) => sum + r.cents, 0)
       const redeemed = rows.filter((r) => r.type === 'receita').reduce((sum, r) => sum + r.cents, 0)
       const lastDate = rows.map((r) => r.date).toSorted().at(-1)!
-      const existing = db.investments.find((i) => i.ownerId === me && i.type === type && normalizeText(i.name) === normalizeText(name))
+      const existing = db.investments.find((i) => i.ownerId === me && !i.soldDate && i.type === type && normalizeText(i.name) === normalizeText(name))
       let id = existing?.id
       if (existing) {
         updateInvestment(existing.id, {

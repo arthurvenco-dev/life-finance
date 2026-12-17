@@ -68,6 +68,8 @@ interface InvestmentRow {
   balance_date: string
   source: Investment['source']
   external_id: string | null
+  sold_date: string | null
+  sold_value: number | null
 }
 interface RuleRow {
   pattern: string
@@ -141,6 +143,8 @@ export const fromRow = {
     balanceDate: r.balance_date,
     source: r.source,
     externalId: undef(r.external_id),
+    soldDate: undef(r.sold_date),
+    soldValue: r.sold_value === null || r.sold_value === undefined ? undefined : Number(r.sold_value),
   }),
 }
 
@@ -229,6 +233,8 @@ export const toRow = {
       balanceDate: (v) => ['balance_date', v],
       source: (v) => ['source', v],
       externalId: (v) => ['external_id', v],
+      soldDate: (v) => ['sold_date', v],
+      soldValue: (v) => ['sold_value', v],
     }),
 }
 

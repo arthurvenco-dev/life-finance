@@ -21,7 +21,8 @@ export function Dashboard({ column = false }: { column?: boolean }) {
   const summary = useMemo(() => summarize(monthTransactions(txs, month)), [txs, month])
   const prev = useMemo(() => summarize(monthTransactions(txs, addMonths(month, -1))), [txs, month])
 
-  const investments = useMemo(() => mine(db.investments, me), [db.investments, me])
+  // vendidos ficam fora: o painel mostra o que ainda está aplicado
+  const investments = useMemo(() => mine(db.investments, me).filter((i) => !i.soldDate), [db.investments, me])
   const invested = investments.reduce((s, i) => s + i.balance, 0)
   const withCost = investments.filter((i) => i.invested !== undefined)
   const gain = withCost.reduce((s, i) => s + i.balance - (i.invested ?? 0), 0)
