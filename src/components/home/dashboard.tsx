@@ -1,14 +1,13 @@
 import { useMemo, type ReactNode } from 'react'
-import { ArrowDownRight, ArrowUpRight, Check, PiggyBank, Wallet } from 'lucide-react'
+import { AlertTriangle, ArrowDownRight, ArrowUpRight, Check, PiggyBank, Wallet } from 'lucide-react'
 import { Link } from 'react-router'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Progress } from '@/components/ui/progress'
 import { useDB } from '@/data/store'
 import { useMe } from '@/hooks/session-context'
-import { goalProgress, mine, monthTransactions, recurringChecklist, summarize } from '@/lib/finance'
-import { dayMonth, formatBRL, percent } from '@/lib/format'
+import { bankMismatches, budgetStatus, goalProgress, mine, monthTransactions, recurringChecklist, summarize } from '@/lib/finance'
+import { currentMonth, dayMonth, formatBRL, percent } from '@/lib/format'
 import { cn } from '@/lib/utils'
-
 
 /**
  * Painel: indicadores do mês e o que precisa de atenção (recorrentes e metas).
@@ -18,7 +17,10 @@ export function Dashboard({ column = false }: { column?: boolean }) {
   const db = useDB()
   const { me, month } = useMe()
   const txs = useMemo(() => mine(db.transactions, me), [db.transactions, me])
-  const summary = useMemo(() => summarize(monthTransactions(txs, month)), [txs, month])
+  const monthTxs = useMemo(() => monthTransactions(txs, month), [txs, month])
+  const summary = useMemo(() => summarize(monthTxs), [monthTxs])
+  const budgets = useMemo(() => budgetStatus(db, monthTxs), [db, monthTxs])
+  const mismatches = useMemo(() => bankMismatches(mine(db.accounts, me), db), [db, me])
   // ano do mês escolhido (de janeiro a dezembro)
   const year = month.slice(0, 4)
   const yearSummary = useMemo(() => summarize(txs.filter((t) => t.date.startsWith(year))), [txs, year])
@@ -30,9 +32,12 @@ export function Dashboard({ column = false }: { column?: boolean }) {
   const withCost = investments.filter((i) => i.invested !== undefined)
   const gain = withCost.reduce((s, i) => s + i.balance - (i.invested ?? 0), 0)
 
-
   const checklist = useMemo(() => recurringChecklist(db, month, me), [db, month, me])
   const pending = checklist.filter((c) => !c.paidBy)
+  // saldo previsto: o que ainda falta entrar ou sair pelos recorrentes (sem lançamento parecido no mês)
+  const toCome = checklist.filter((c) => !c.paidBy && !c.suggestion)
+  const projected = summary.balance + toCome.reduce((s, c) => s + (c.recurring.type === 'receita' ? c.recurring.amount : -c.recurring.amount), 0)
+  const showProjection = month >= currentMonth() && toCome.length > 0
   const goals = useMemo(
     () =>
       mine(db.goals, me).map((g) => ({
@@ -82,12 +87,85 @@ export function Dashboard({ column = false }: { column?: boolean }) {
               <dt className="text-muted-foreground">Saídas</dt>
               <dd className="text-neg">− {formatBRL(summary.expense)}</dd>
             </div>
+            {showProjection ? (
+              <div className="mt-0.5 flex justify-between gap-2 border-t border-line pt-1" title={`Inclui ${toCome.length} recorrente(s) que ainda faltam`}>
+                <dt className="text-muted-foreground">Previsto no fim</dt>
+                <dd className={projected >= 0 ? 'text-pos' : 'text-neg'}>
+                  {projected < 0 ? '− ' : ''}
+                  {formatBRL(Math.abs(projected))}
+                </dd>
+              </div>
+            ) : null}
           </dl>
         </Kpi>
       </section>
 
+      {mismatches.length ? (
+        <Link
+          to="/contas"
+          className="flex items-start gap-3 rounded-xl border border-signal/40 bg-signal/10 px-4 py-3 text-sm transition-colors hover:bg-signal/15"
+        >
+          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-signal" />
+          <span className="flex flex-col gap-0.5">
+            {mismatches.map(({ account, bank, diff }) => (
+              <span key={account.id}>
+                {account.name}: o app tem <span className="tabular-nums text-signal">{formatBRL(Math.abs(diff))}</span> {diff < 0 ? 'a mais' : 'a menos'} que o
+                banco em {dayMonth(bank.date)}
+              </span>
+            ))}
+            <span className="text-xs text-muted-foreground">Falta lançar algo ou há lançamento a mais. Toque para conferir.</span>
+          </span>
+        </Link>
+      ) : null}
 
       <div className={cn('grid', column ? 'gap-3' : 'gap-4 lg:grid-cols-2')}>
+        {budgets.length ? (
+          <Card className={cn(!column && 'lg:col-span-2')}>
+            <CardHeader>
+              <CardTitle>Orçamento do mês</CardTitle>
+              <CardDescription>
+                {budgets.filter((b) => b.pct >= 100).length
+                  ? `${budgets.filter((b) => b.pct >= 100).length} acima do limite`
+                  : budgets.some((b) => b.pct >= 80)
+                    ? 'Perto do limite em alguma categoria'
+                    : 'Tudo dentro do limite'}
+              </CardDescription>
+              <CardAction>
+                <Link to="/categorias" className="text-xs text-muted-foreground underline-offset-4 hover:underline">
+                  Limites
+                </Link>
+              </CardAction>
+            </CardHeader>
+            <CardContent className={cn('grid gap-4', !column && 'sm:grid-cols-2')}>
+              {budgets.slice(0, column ? 4 : 8).map(({ category, spent, limit, pct }) => (
+                <div key={category.id} className="flex flex-col gap-1.5">
+                  <div className="flex justify-between gap-3 text-sm">
+                    <span className="flex items-center gap-1.5 truncate">
+                      {pct >= 80 ? <AlertTriangle className={cn('size-3.5 shrink-0', pct >= 100 ? 'text-neg' : 'text-signal')} aria-label="Atenção" /> : null}
+                      {category.name}
+                    </span>
+                    <span className={cn('shrink-0 text-xs tabular-nums', pct >= 100 ? 'text-neg' : 'text-muted-foreground')}>
+                      {formatBRL(spent)} de {formatBRL(limit)}
+                    </span>
+                  </div>
+                  <div
+                    className="h-1.5 overflow-hidden rounded-full bg-white/8"
+                    role="progressbar"
+                    aria-label={`${category.name}: ${pct}% do limite`}
+                    aria-valuenow={Math.min(pct, 100)}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                  >
+                    <span
+                      className={cn('block h-full', pct >= 100 ? 'bg-neg' : pct >= 80 ? 'bg-signal' : 'bg-pos')}
+                      style={{ width: `${Math.min(pct, 100)}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        ) : null}
         <Card>
           <CardHeader>
             <CardTitle>Recorrentes</CardTitle>

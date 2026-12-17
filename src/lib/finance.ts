@@ -37,6 +37,27 @@ export function accountBalance(account: Account, db: Pick<DB, 'transactions' | '
   return balance
 }
 
+/** Saldo da conta até uma data (inclusive): para comparar com o saldo que o banco informou naquele dia. */
+export function accountBalanceAt(account: Account, db: Pick<DB, 'transactions' | 'contributions'>, date: string) {
+  let balance = account.initialBalance
+  for (const t of db.transactions) {
+    if (t.accountId !== account.id || t.date > date) continue
+    balance += t.type === 'receita' ? t.amount : -t.amount
+  }
+  for (const c of db.contributions) if (c.accountId === account.id && c.date <= date) balance -= c.amount
+  return balance
+}
+
+/** Contas cujo saldo no app não bate com o último saldo informado pelo banco. */
+export function bankMismatches(accounts: readonly Account[], db: Pick<DB, 'transactions' | 'contributions'>) {
+  return accounts.flatMap((account) => {
+    const bank = account.bankBalance
+    if (!bank) return []
+    const diff = bank.value - accountBalanceAt(account, db, bank.date)
+    return diff === 0 ? [] : [{ account, bank, diff }]
+  })
+}
+
 export function goalProgress(goal: Goal, db: DB) {
   let saved = 0
   for (const c of db.contributions) if (c.goalId === goal.id) saved += c.amount
@@ -50,6 +71,19 @@ export function byCategory(txs: readonly Transaction[], type: Transaction['type'
     map.set(t.categoryId, (map.get(t.categoryId) ?? 0) + t.amount)
   }
   return [...map.entries()].map(([categoryId, total]) => ({ categoryId, total })).toSorted((a, b) => b.total - a.total)
+}
+
+/** Orçamentos do mês: quanto já foi gasto em cada categoria com limite. */
+export function budgetStatus(db: Pick<DB, 'categories'>, monthTxs: readonly Transaction[]) {
+  const spent = new Map(byCategory(monthTxs).map((c) => [c.categoryId, c.total]))
+  return db.categories
+    .filter((c) => c.budget)
+    .map((category) => {
+      const total = spent.get(category.id) ?? 0
+      const limit = category.budget ?? 0
+      return { category, spent: total, limit, pct: limit ? Math.round((total / limit) * 100) : 0 }
+    })
+    .toSorted((a, b) => b.pct - a.pct)
 }
 
 /* ---------- Recorrentes: checklist e correspondência ---------- */

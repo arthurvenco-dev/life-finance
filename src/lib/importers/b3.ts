@@ -1,5 +1,5 @@
 import type { InvestmentType } from '@/data/types'
-import { parseBRL } from '@/lib/format'
+import { normalizeText, parseBRL } from '@/lib/format'
 import { PdfReadError } from './pdf'
 
 /**
@@ -43,6 +43,8 @@ export type B3Statement = {
   positions: B3Position[]
   /** Dividendos, JCP e rendimentos recebidos no período, em centavos. */
   income: number
+  /** As linhas desses proventos (uma por pagamento), para virar entradas. */
+  incomeRows: B3Row[]
   period?: { from: string; to: string }
 }
 
@@ -239,11 +241,12 @@ export function identifyAsset(product: string, institution: string): { key: stri
  * Posição de cada ativo, do mais antigo ao mais novo: compra/aplicação soma, venda/resgate tira pelo preço médio.
  * A B3 às vezes repete a mesma operação com dois nomes de produto (emissor e distribuidor): conta uma vez só.
  */
-export function buildB3Positions(rows: B3Row[]): { positions: B3Position[]; income: number } {
+export function buildB3Positions(rows: B3Row[]): { positions: B3Position[]; income: number; incomeRows: B3Row[] } {
   const chronological = rows.map((r, i) => ({ r, i })).sort((a, b) => a.r.date.localeCompare(b.r.date) || b.i - a.i)
   const seen = new Set<string>()
   const book = new Map<string, B3Position>()
   let income = 0
+  const incomeRows: B3Row[] = []
 
   // última venda/resgate de cada ativo (para saber se um resgate de renda fixa encerra a posição)
   const lastOut = new Map<string, B3Row>()
@@ -255,7 +258,15 @@ export function buildB3Positions(rows: B3Row[]): { positions: B3Position[]; inco
 
   for (const { r } of chronological) {
     if (INCOME.test(r.movement)) {
-      if (r.direction === 'in' && r.value) income += r.value
+      if (r.direction === 'in' && r.value) {
+        // mesmo provento repetido com o nome do emissor e do distribuidor: conta uma vez
+        const k = `${r.date}|${identifyAsset(r.product, r.institution)?.key ?? normalizeText(r.product)}|${r.value}`
+        if (!seen.has(k)) {
+          seen.add(k)
+          income += r.value
+          incomeRows.push(r)
+        }
+      }
       continue
     }
     if (!TRADE.test(r.movement) || !r.value || !r.quantity) continue
@@ -290,7 +301,7 @@ export function buildB3Positions(rows: B3Row[]): { positions: B3Position[]; inco
     book.set(asset.key, pos)
   }
   const positions = [...book.values()].toSorted((a, b) => Number(a.closed) - Number(b.closed) || b.invested - a.invested)
-  return { positions, income }
+  return { positions, income, incomeRows }
 }
 
 /** Lê o PDF da B3 no navegador. */

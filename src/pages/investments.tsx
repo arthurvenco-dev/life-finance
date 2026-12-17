@@ -72,9 +72,7 @@ export default function InvestmentsPage() {
             <Empty>
               <EmptyHeader>
                 <EmptyTitle>Nenhum investimento ainda</EmptyTitle>
-                <EmptyDescription>
-                  Cadastre suas aplicações à mão ou importe o Extrato de Movimentação da B3 (PDF).
-                </EmptyDescription>
+                <EmptyDescription>Cadastre suas aplicações à mão ou importe o Extrato de Movimentação da B3 (PDF).</EmptyDescription>
               </EmptyHeader>
               <EmptyContent>
                 <Button onClick={() => setDialog({})}>Cadastrar investimento</Button>
@@ -180,31 +178,33 @@ export default function InvestmentsPage() {
               ) : null}
             </section>
 
-            <section aria-labelledby="por-tipo" className="flex flex-col gap-3">
-              <h2 id="por-tipo" className="hud text-[10px]">
-                Por tipo
-              </h2>
-              <Card size="sm">
-                <CardContent className="flex flex-col gap-3">
-                  {byType.map(([type, value]) => {
-                    const pct = percent(value, total)
-                    return (
-                      <div key={type} className="flex flex-col gap-1.5">
-                        <div className="flex justify-between text-sm">
-                          <span>{INVESTMENT_TYPES[type]}</span>
-                          <span className="tabular-nums text-muted-foreground">
-                            {formatBRL(value)} · {pct}%
-                          </span>
+            {byType.length ? (
+              <section aria-labelledby="por-tipo" className="flex flex-col gap-3">
+                <h2 id="por-tipo" className="hud text-[10px]">
+                  Por tipo
+                </h2>
+                <Card size="sm">
+                  <CardContent className="flex flex-col gap-3">
+                    {byType.map(([type, value]) => {
+                      const pct = percent(value, total)
+                      return (
+                        <div key={type} className="flex flex-col gap-1.5">
+                          <div className="flex justify-between text-sm">
+                            <span>{INVESTMENT_TYPES[type]}</span>
+                            <span className="tabular-nums text-muted-foreground">
+                              {formatBRL(value)} · {pct}%
+                            </span>
+                          </div>
+                          <div className="h-1 overflow-hidden rounded-full bg-white/8">
+                            <span className="block h-full bg-signal" style={{ width: `${pct}%` }} />
+                          </div>
                         </div>
-                        <div className="h-1 overflow-hidden rounded-full bg-white/8">
-                          <span className="block h-full bg-signal" style={{ width: `${pct}%` }} />
-                        </div>
-                      </div>
-                    )
-                  })}
-                </CardContent>
-              </Card>
-            </section>
+                      )
+                    })}
+                  </CardContent>
+                </Card>
+              </section>
+            ) : null}
           </div>
         </>
       )}
@@ -225,29 +225,39 @@ export default function InvestmentsPage() {
 
 function InvestmentForm({ investment, onDone }: { investment?: Investment; onDone: () => void }) {
   const { me } = useMe()
+  const isSold = !!investment?.soldDate
   const [name, setName] = useState(investment?.name ?? '')
   const [type, setType] = useState<InvestmentType>(investment?.type ?? 'renda_fixa')
   const [institution, setInstitution] = useState(investment?.institution ?? '')
   const [balance, setBalance] = useState(investment ? centsToInput(investment.balance) : '')
   const [invested, setInvested] = useState(investment?.invested !== undefined ? centsToInput(investment.invested) : '')
+  // resgate total: abre os campos de data e valor recebido
+  const [redeeming, setRedeeming] = useState(isSold)
+  const [soldValue, setSoldValue] = useState(investment ? centsToInput(investment.soldValue ?? investment.balance) : '')
+  const [soldDate, setSoldDate] = useState(investment?.soldDate ?? todayISO())
   const [error, setError] = useState<string | null>(null)
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    const balanceCents = parseBRL(balance)
-    const investedCents = invested.trim() ? parseBRL(invested) : undefined
     if (!name.trim()) return setError('Dê um nome ao investimento.')
-    if (balanceCents === null || balanceCents === undefined || balanceCents < 0) return setError('Informe o valor atual.')
-    if (invested.trim() && (investedCents === null || investedCents === undefined || investedCents < 0))
-      return setError('Valor aplicado inválido.')
-    const data = {
-      name: name.trim(),
-      type,
-      institution: institution.trim(),
-      balance: balanceCents,
-      invested: investedCents ?? undefined,
-      balanceDate: todayISO(),
+    const investedCents = invested.trim() ? parseBRL(invested) : undefined
+    if (invested.trim() && (investedCents === null || investedCents === undefined || investedCents < 0)) return setError('Valor aplicado inválido.')
+    const base = { name: name.trim(), type, institution: institution.trim() }
+
+    if (investment && redeeming) {
+      const soldCents = parseBRL(soldValue)
+      if (soldCents === null || soldCents < 0) return setError('Informe quanto você recebeu no resgate.')
+      if (!soldDate) return setError('Informe a data do resgate.')
+      // sem valor aplicado, o custo é o último valor atual (resultado zero em vez de inventado)
+      const cost = investedCents ?? investment.invested ?? investment.balance
+      updateInvestment(investment.id, { ...base, invested: cost, balance: 0, balanceDate: soldDate, soldDate, soldValue: soldCents })
+      toast.success(isSold ? 'Resgate atualizado' : `${base.name} marcado como resgatado`)
+      return onDone()
     }
+
+    const balanceCents = parseBRL(balance)
+    if (balanceCents === null || balanceCents < 0) return setError('Informe o valor atual.')
+    const data = { ...base, balance: balanceCents, invested: investedCents ?? undefined, balanceDate: todayISO() }
     if (investment) {
       updateInvestment(investment.id, data)
       toast.success('Investimento atualizado')
@@ -258,11 +268,22 @@ function InvestmentForm({ investment, onDone }: { investment?: Investment; onDon
     onDone()
   }
 
+  const reopen = () => {
+    if (!investment) return
+    updateInvestment(investment.id, { balance: investment.soldValue ?? 0, balanceDate: todayISO(), soldDate: undefined, soldValue: undefined })
+    toast.success(`${investment.name} voltou para as aplicações`)
+    onDone()
+  }
+
   return (
     <form onSubmit={submit} className="flex flex-col gap-5">
       <DialogHeader>
-        <DialogTitle>{investment ? 'Editar investimento' : 'Novo investimento'}</DialogTitle>
-        <DialogDescription>Ao salvar, o valor atual fica registrado com a data de hoje.</DialogDescription>
+        <DialogTitle>{isSold ? 'Investimento resgatado' : investment ? 'Editar investimento' : 'Novo investimento'}</DialogTitle>
+        <DialogDescription>
+          {redeeming
+            ? 'Resgatado por inteiro: sai dos totais e vai para a lista de vendidos, com o resultado.'
+            : 'Ao salvar, o valor atual fica registrado com a data de hoje.'}
+        </DialogDescription>
       </DialogHeader>
       <FieldGroup>
         <Field>
@@ -285,15 +306,38 @@ function InvestmentForm({ investment, onDone }: { investment?: Investment; onDon
           </Field>
         </div>
         <div className="grid grid-cols-2 gap-3">
+          {redeeming ? (
+            <Field>
+              <FieldLabel htmlFor="inv-sold">Recebido no resgate (R$)</FieldLabel>
+              <MoneyInput id="inv-sold" value={soldValue} onChange={(e) => setSoldValue(e.target.value)} />
+            </Field>
+          ) : (
+            <Field>
+              <FieldLabel htmlFor="inv-balance">Valor atual (R$)</FieldLabel>
+              <MoneyInput id="inv-balance" value={balance} onChange={(e) => setBalance(e.target.value)} />
+            </Field>
+          )}
           <Field>
-            <FieldLabel htmlFor="inv-balance">Valor atual (R$)</FieldLabel>
-            <MoneyInput id="inv-balance" value={balance} onChange={(e) => setBalance(e.target.value)} />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="inv-invested">Aplicado (opcional)</FieldLabel>
+            <FieldLabel htmlFor="inv-invested">{redeeming ? 'Aplicado (custo)' : 'Aplicado (opcional)'}</FieldLabel>
             <MoneyInput id="inv-invested" value={invested} onChange={(e) => setInvested(e.target.value)} />
           </Field>
         </div>
+        {redeeming ? (
+          <Field>
+            <FieldLabel htmlFor="inv-sold-date">Data do resgate</FieldLabel>
+            <Input id="inv-sold-date" type="date" value={soldDate} max={todayISO()} onChange={(e) => setSoldDate(e.target.value)} />
+          </Field>
+        ) : null}
+        {investment && !isSold ? (
+          <Button type="button" variant="outline" size="sm" className="self-start" onClick={() => setRedeeming((r) => !r)}>
+            {redeeming ? 'Cancelar resgate' : 'Marcar como resgatado'}
+          </Button>
+        ) : null}
+        {isSold ? (
+          <Button type="button" variant="outline" size="sm" className="self-start" onClick={reopen}>
+            Desfazer resgate
+          </Button>
+        ) : null}
         {error ? <FieldError>{error}</FieldError> : null}
       </FieldGroup>
       <DialogFooter>
@@ -314,7 +358,7 @@ function InvestmentForm({ investment, onDone }: { investment?: Investment; onDon
         <Button type="button" variant="outline" onClick={onDone}>
           Cancelar
         </Button>
-        <Button type="submit">{investment ? 'Salvar' : 'Cadastrar'}</Button>
+        <Button type="submit">{investment && redeeming && !isSold ? 'Marcar resgate' : investment ? 'Salvar' : 'Cadastrar'}</Button>
       </DialogFooter>
     </form>
   )

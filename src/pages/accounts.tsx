@@ -17,7 +17,7 @@ import {
 import { useDB } from '@/data/store'
 import type { Account } from '@/data/types'
 import { useMe } from '@/hooks/session-context'
-import { accountBalance, mine } from '@/lib/finance'
+import { accountBalance, accountBalanceAt, mine } from '@/lib/finance'
 import { centsToInput, dayMonth, formatBRL, parseBRL } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
@@ -83,7 +83,8 @@ function AccountCard({ account, editable, onEdit }: { account: Account; editable
   const db = useDB()
   const balance = accountBalance(account, db)
   const bank = account.bankBalance
-  const diff = bank ? bank.value - balance : 0
+  // compara com o saldo do app no mesmo dia que o banco informou (lançamentos depois disso não contam)
+  const diff = bank ? bank.value - accountBalanceAt(account, db, bank.date) : 0
   return (
     <Card size="sm">
       <CardHeader>

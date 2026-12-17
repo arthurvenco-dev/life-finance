@@ -49,6 +49,7 @@ Quando um arquivo novo aparecer em `supabase/migrations/`, rode-o no **SQL Edito
 - `20261217120000_security.sql`: checklist de segurança (veja [SEGURANCA.md](SEGURANCA.md)).
 - `20261218120000_investment_link.sql`: extrato → investimentos (tipo "Ativos internacionais" e ligação do lançamento ao investimento).
 - `20261219120000_investment_sold.sql`: ativos vendidos na aba Investimentos (data e valor da venda).
+- `20261220120000_category_budget.sql`: limite mensal de gastos por categoria (orçamento).
 
 ## Observações
 - O plano gratuito pausa o projeto depois de ~7 dias sem uso; basta reativar no painel.

@@ -5,17 +5,34 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { SimpleSelect } from '@/components/forms/simple-select'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { INVESTMENT_TYPES } from '@/config/investment-types'
-import { addInvestment, updateInvestment } from '@/data/actions'
+import { addCategory, addInvestment, addTransactions, updateInvestment } from '@/data/actions'
 import { useDB } from '@/data/store'
-import type { Investment } from '@/data/types'
+import type { DB, Investment } from '@/data/types'
 import { useMe } from '@/hooks/session-context'
-import { parseB3PDF, type B3Position, type B3Statement } from '@/lib/importers/b3'
+import { identifyAsset, parseB3PDF, type B3Position, type B3Row, type B3Statement } from '@/lib/importers/b3'
 import { PdfReadError } from '@/lib/importers/pdf'
 import { dayMonth, formatBRL, normalizeText } from '@/lib/format'
 
 const MAX_BYTES = 15 * 1024 * 1024
+
+/** Chave de um provento, para não lançar o mesmo duas vezes ao importar de novo. */
+function incomeKey(r: B3Row) {
+  return `b3|${r.date}|${normalizeText(r.product)}|${r.value}`
+}
+
+/** Categoria das entradas de proventos: usa uma existente (Rendimentos, Dividendos ou Investimentos) ou cria Rendimentos. */
+function incomeCategory(db: DB) {
+  const found = ['rendimentos', 'dividendos', 'proventos', 'investimentos'].map((n) => db.categories.find((c) => normalizeText(c.name) === n)).find(Boolean)
+  return found ?? addCategory('Rendimentos', '#c4c3bf')
+}
+
+function incomeLabel(r: B3Row) {
+  const movement = r.movement.charAt(0).toUpperCase() + r.movement.slice(1).toLowerCase()
+  return `${movement}: ${identifyAsset(r.product, r.institution)?.name ?? r.product}`
+}
 
 type Step = { kind: 'file'; error?: string; reading?: boolean } | { kind: 'review'; statement: B3Statement; selected: Set<string> }
 
@@ -51,6 +68,14 @@ export default function B3Dialog({ open, onOpenChange }: { open: boolean; onOpen
   const { me } = useMe()
   const [step, setStep] = useState<Step>({ kind: 'file' })
   const mineList = db.investments.filter((i) => i.ownerId === me)
+  const accounts = db.accounts.filter((a) => a.ownerId === me)
+  // proventos como entrada: desligado por padrão, porque muitas vezes já vêm pelo extrato do banco
+  const [launchIncome, setLaunchIncome] = useState(false)
+  const [incomeAccount, setIncomeAccount] = useState('')
+  const imported = new Set(db.transactions.filter((t) => t.ownerId === me && t.importKey?.startsWith('b3|')).map((t) => t.importKey))
+  const newIncome = step.kind === 'review' ? step.statement.incomeRows.filter((r) => !imported.has(incomeKey(r))) : []
+  const accountId = incomeAccount || accounts[0]?.id || ''
+  const willLaunch = launchIncome && newIncome.length > 0 && !!accountId
 
   const close = (next: boolean) => {
     onOpenChange(next)
@@ -107,12 +132,39 @@ export default function B3Dialog({ open, onOpenChange }: { open: boolean; onOpen
         })
         updated++
       } else {
-        addInvestment({ ownerId: me, name: pos.name, type: pos.type, institution: pos.institution, invested: pos.invested, balance: pos.invested, balanceDate: pos.lastDate })
+        addInvestment({
+          ownerId: me,
+          name: pos.name,
+          type: pos.type,
+          institution: pos.institution,
+          invested: pos.invested,
+          balance: pos.invested,
+          balanceDate: pos.lastDate,
+        })
         created++
       }
     }
-    const parts = [created && `${created} ${created === 1 ? 'novo' : 'novos'}`, updated && `${updated} ${updated === 1 ? 'atualizado' : 'atualizados'}`].filter(Boolean)
-    toast.success(parts.length ? `Investimentos: ${parts.join(', ')}` : 'Nada para importar')
+    if (willLaunch) {
+      const category = incomeCategory(db)
+      addTransactions(
+        newIncome.map((r) => ({
+          type: 'receita' as const,
+          amount: r.value ?? 0,
+          date: r.date,
+          description: incomeLabel(r),
+          categoryId: category.id,
+          accountId,
+          ownerId: me,
+          importKey: incomeKey(r),
+        })),
+      )
+    }
+    const parts = [
+      created && `${created} ${created === 1 ? 'investimento novo' : 'investimentos novos'}`,
+      updated && `${updated} ${updated === 1 ? 'atualizado' : 'atualizados'}`,
+      willLaunch && `${newIncome.length} ${newIncome.length === 1 ? 'provento lançado' : 'proventos lançados'}`,
+    ].filter(Boolean)
+    toast.success(parts.length ? parts.join(', ') : 'Nada para importar')
     close(false)
   }
 
@@ -143,7 +195,42 @@ export default function B3Dialog({ open, onOpenChange }: { open: boolean; onOpen
             ) : null}
           </div>
         ) : (
-          <Review statement={step.statement} selected={step.selected} existing={mineList} onToggle={(key) => setStep(toggle(step, key))} />
+          <>
+            <Review statement={step.statement} selected={step.selected} existing={mineList} onToggle={(key) => setStep(toggle(step, key))} />
+            {step.statement.incomeRows.length ? (
+              <section aria-labelledby="b3-proventos" className="flex flex-col gap-2 rounded-lg border border-border px-3 py-3">
+                <h3 id="b3-proventos" className="hud text-[10px]">
+                  Proventos ({step.statement.incomeRows.length}) · <span className="text-pos">{formatBRL(step.statement.income)}</span>
+                </h3>
+                {newIncome.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">Todos já foram lançados como entrada.</p>
+                ) : accounts.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">Cadastre uma conta para lançar os proventos como entrada.</p>
+                ) : (
+                  <>
+                    <label className="flex items-start gap-3 text-sm">
+                      <Checkbox checked={launchIncome} onCheckedChange={(v) => setLaunchIncome(v === true)} className="mt-0.5" />
+                      <span>
+                        Lançar {newIncome.length} {newIncome.length === 1 ? 'provento' : 'proventos'} como entrada
+                        <span className="block text-xs text-muted-foreground">
+                          Deixe desmarcado se eles já aparecem no extrato do banco, senão contam duas vezes.
+                        </span>
+                      </span>
+                    </label>
+                    {launchIncome && accounts.length > 1 ? (
+                      <SimpleSelect
+                        aria-label="Conta que recebeu os proventos"
+                        value={accountId}
+                        onChange={setIncomeAccount}
+                        options={accounts.map((a) => ({ value: a.id, label: a.name }))}
+                        className="w-56"
+                      />
+                    ) : null}
+                  </>
+                )}
+              </section>
+            ) : null}
+          </>
         )}
 
         {step.kind === 'review' ? (
@@ -151,8 +238,8 @@ export default function B3Dialog({ open, onOpenChange }: { open: boolean; onOpen
             <Button variant="ghost" onClick={() => setStep({ kind: 'file' })}>
               Trocar arquivo
             </Button>
-            <Button onClick={confirm} disabled={step.selected.size === 0}>
-              Importar {step.selected.size} {step.selected.size === 1 ? 'ativo' : 'ativos'}
+            <Button onClick={confirm} disabled={step.selected.size === 0 && !willLaunch}>
+              {step.selected.size || !willLaunch ? `Importar ${step.selected.size} ${step.selected.size === 1 ? 'ativo' : 'ativos'}` : 'Lançar proventos'}
             </Button>
           </DialogFooter>
         ) : null}
@@ -217,8 +304,7 @@ function Review({
           })}
         </ul>
         <p className="text-xs text-muted-foreground">
-          O valor é o custo (preço médio do que ainda está aplicado). O extrato não traz a cotação de hoje: atualize o valor atual de cada um quando
-          conferir.
+          O valor é o custo (preço médio do que ainda está aplicado). O extrato não traz a cotação de hoje: atualize o valor atual de cada um quando conferir.
         </p>
       </section>
 
@@ -251,13 +337,6 @@ function Review({
             })}
           </ul>
         </section>
-      ) : null}
-
-      {statement.income > 0 ? (
-        <p className="text-sm text-muted-foreground">
-          Proventos no período (dividendos, JCP, rendimentos): <span className="text-pos tabular-nums">{formatBRL(statement.income)}</span>. Eles caem
-          na conta e entram pelo extrato do banco.
-        </p>
       ) : null}
     </div>
   )

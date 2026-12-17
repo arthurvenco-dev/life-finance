@@ -7,10 +7,11 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
 import { Field, FieldLabel } from '@/components/ui/field'
+import { MoneyInput } from '@/components/forms/money-input'
 import { Input } from '@/components/ui/input'
 import { addCategory, deleteCategory, deleteRule, updateCategory, updateRule } from '@/data/actions'
 import { useDB } from '@/data/store'
-import { monoColor } from '@/lib/format'
+import { centsToInput, formatBRL, monoColor, parseBRL } from '@/lib/format'
 
 /** Tons para categorias novas (o app mostra tudo em tons do tema). */
 const PALETTE = ['#ffffff', '#e2e1dd', '#c4c3bf', '#a6a5a1', '#8d8c88', '#73726f', '#5f5e5b', '#4a4947', '#3a3937']
@@ -70,9 +71,27 @@ export default function CategoriesPage() {
                       }}
                       className="border-transparent bg-transparent dark:bg-transparent"
                     />
-                    <span className="w-14 shrink-0 text-right font-mono text-[11px] text-muted-foreground">
-                      {usage.get(c.id) ?? 0} lanç.
-                    </span>
+                    <MoneyInput
+                      key={c.budget ?? 'sem'}
+                      aria-label={`Limite por mês de ${c.name}`}
+                      title="Limite de gastos por mês (vazio = sem limite)"
+                      placeholder="limite"
+                      defaultValue={c.budget ? centsToInput(c.budget) : ''}
+                      onBlur={(e) => {
+                        const raw = e.target.value.trim()
+                        const cents = raw ? parseBRL(raw) : undefined
+                        if (cents === null || (cents !== undefined && cents <= 0)) {
+                          toast.error('Limite inválido')
+                          e.target.value = c.budget ? centsToInput(c.budget) : ''
+                          return
+                        }
+                        if (cents === c.budget) return
+                        updateCategory(c.id, { budget: cents })
+                        toast.success(cents ? `Limite de ${c.name}: ${formatBRL(cents)} por mês` : `${c.name} sem limite`)
+                      }}
+                      className="w-24 shrink-0 text-right"
+                    />
+                    <span className="w-14 shrink-0 text-right font-mono text-[11px] text-muted-foreground">{usage.get(c.id) ?? 0} lanç.</span>
                     <Button
                       variant="ghost"
                       size="icon-sm"
@@ -88,7 +107,10 @@ export default function CategoriesPage() {
                   </li>
                 ))}
               </ul>
-              <p className="text-xs text-muted-foreground">Ao excluir, os lançamentos da categoria passam para {fallback?.name}.</p>
+              <p className="text-xs text-muted-foreground">
+                O valor ao lado do nome é o limite de gastos por mês (deixe vazio para não ter limite). Ao excluir, os lançamentos da categoria passam para{' '}
+                {fallback?.name}.
+              </p>
             </CardContent>
           </Card>
         </section>
@@ -113,7 +135,9 @@ export default function CategoriesPage() {
                   {db.rules.map((r) => (
                     <li key={r.pattern} className="flex items-center gap-3 py-2">
                       <span className="min-w-0 flex-1 truncate font-mono text-xs">“{r.pattern}”</span>
-                      <span aria-hidden className="text-muted-foreground">→</span>
+                      <span aria-hidden className="text-muted-foreground">
+                        →
+                      </span>
                       <SimpleSelect
                         aria-label={`Categoria para ${r.pattern}`}
                         value={r.categoryId}

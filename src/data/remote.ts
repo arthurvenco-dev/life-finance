@@ -15,6 +15,7 @@ interface CategoryRow {
   id: string
   name: string
   color: string
+  budget: number | null
 }
 interface TransactionRow {
   id: string
@@ -89,7 +90,12 @@ export const fromRow = {
     bankBalance:
       r.bank_balance !== null && r.bank_balance_date ? { value: Number(r.bank_balance), date: r.bank_balance_date } : undefined,
   }),
-  category: (r: CategoryRow): Category => ({ id: r.id, name: r.name, color: r.color }),
+  category: (r: CategoryRow): Category => ({
+    id: r.id,
+    name: r.name,
+    color: r.color,
+    budget: r.budget === null || r.budget === undefined ? undefined : Number(r.budget),
+  }),
   transaction: (r: TransactionRow): Transaction => ({
     id: r.id,
     ownerId: r.owner_id,
@@ -175,7 +181,7 @@ export const toRow = {
     bank_balance_date: b?.date ?? null,
   }),
   category: (c: Partial<Category>) =>
-    pick<Category>(c, { id: (v) => ['id', v], name: (v) => ['name', v], color: (v) => ['color', v] }),
+    pick<Category>(c, { id: (v) => ['id', v], name: (v) => ['name', v], color: (v) => ['color', v], budget: (v) => ['budget', v] }),
   transaction: (t: Partial<Transaction>) =>
     pick<Transaction>(t, {
       id: (v) => ['id', v],

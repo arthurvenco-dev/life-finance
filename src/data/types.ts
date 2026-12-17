@@ -17,6 +17,8 @@ export interface Category {
   id: string
   name: string
   color: string
+  /** Limite de gastos por mês (orçamento); vazio = sem limite. */
+  budget?: number
 }
 
 export interface Transaction {
