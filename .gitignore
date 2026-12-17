@@ -31,8 +31,6 @@ dist-ssr
 supabase/.temp
 
 # Imagens de trabalho que não vão para o repositório público
-/image.png
-/public/media/buraco-negro*
 
 .vercel
 .env*
