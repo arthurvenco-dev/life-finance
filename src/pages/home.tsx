@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Dashboard } from '@/components/home/dashboard'
+import { PanelHome } from '@/components/home/panel-home'
 import { Rays } from '@/components/home/rays'
 import { RAYS } from '@/config/tabs'
 import { stageOf } from '@/config/themes'
@@ -17,6 +18,11 @@ let lastSelected = 3 // começa no raio do meio
  * Computador: só a gravura e os raios (o painel fica no menu ☰). Celular: raios em cima e o painel embaixo, rolando a página.
  */
 export default function HomePage() {
+  const theme = useTheme()
+  return theme.home === 'panel' ? <PanelHome /> : <RaysHome />
+}
+
+function RaysHome() {
   const isDesktop = useIsDesktop()
   const navigate = useNavigate()
   const reduced = useReducedMotion()
@@ -88,7 +94,6 @@ export default function HomePage() {
       {rays}
 
       {nav}
-
     </main>
   )
 }

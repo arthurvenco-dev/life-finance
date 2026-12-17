@@ -228,7 +228,7 @@ function LinkForm({ item, month, onDone }: { item: ChecklistItem; month: string;
                 aria-checked={txId === t.id}
                 onClick={() => setTxId(t.id)}
                 className={cn(
-                  'flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm ring-1 ring-transparent hover:bg-white/5 focus-visible:ring-ring focus-visible:outline-none',
+                  'flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm ring-1 ring-transparent hover:bg-foreground/5 focus-visible:ring-ring focus-visible:outline-none',
                   txId === t.id && 'bg-accent ring-signal/50',
                 )}
               >

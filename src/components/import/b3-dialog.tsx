@@ -182,7 +182,7 @@ export default function B3Dialog({ open, onOpenChange }: { open: boolean; onOpen
 
         {step.kind === 'file' ? (
           <div className="flex flex-col gap-3">
-            <label className="flex cursor-pointer flex-col items-center gap-2 rounded-lg border border-dashed border-border px-4 py-10 text-center text-sm text-muted-foreground transition-colors hover:bg-white/3">
+            <label className="flex cursor-pointer flex-col items-center gap-2 rounded-lg border border-dashed border-border px-4 py-10 text-center text-sm text-muted-foreground transition-colors hover:bg-foreground/3">
               <FileUp className="size-6" aria-hidden />
               {step.reading ? 'Lendo o extrato…' : 'Escolher o PDF da B3'}
               <input type="file" accept="application/pdf,.pdf" className="sr-only" onChange={read} disabled={step.reading} />

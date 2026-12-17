@@ -5,6 +5,7 @@
 @import "@fontsource/instrument-serif/400.css";
 @import "@fontsource/instrument-serif/400-italic.css";
 @import "@fontsource-variable/jetbrains-mono";
+@import "@fontsource-variable/nunito";
 @import "./styles/tokens.css";
 
 @custom-variant dark (&:is(.dark *));
@@ -343,6 +344,137 @@
   animation-delay: 0.4s;
 }
 
+/* Barras fixas (cabeçalho, barra do celular, seletor de mês): fundo do tema translúcido e desfocado */
+.lf-bar {
+  border-color: var(--lf-line);
+  background-color: color-mix(in srgb, var(--lf-bg) 82%, transparent);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+/* ---------- Tema Vidro ---------- */
+:root[data-theme="vidro"] {
+  color-scheme: light;
+  --card: var(--lf-card);
+  --popover: var(--lf-glass-strong);
+  --secondary: rgba(15, 35, 70, 0.06);
+  --muted: rgba(15, 35, 70, 0.05);
+  --accent: rgba(var(--lf-signal-rgb), 0.1);
+  --input: rgba(15, 35, 70, 0.14);
+  --border: rgba(15, 35, 70, 0.1);
+  --radius: 0.85rem;
+}
+/* cartões das páginas: brancos, quase sólidos, sombra macia */
+:root[data-theme="vidro"] [data-slot="card"] {
+  --tw-ring-color: var(--lf-card-line);
+  box-shadow: var(--lf-card-shadow);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+/* o que flutua é vidro fosco: borda clara, brilho em cima e sombra azulada */
+:root[data-theme="vidro"] :is([data-slot="dialog-content"], [data-slot="sheet-content"], [data-slot="popover-content"], [data-slot="select-content"], .lf-bar) {
+  background-color: var(--lf-glass-strong);
+  border-color: var(--lf-glass-line);
+  box-shadow: var(--lf-glass-shadow);
+  -webkit-backdrop-filter: blur(var(--lf-glass-blur)) saturate(1.6);
+  backdrop-filter: blur(var(--lf-glass-blur)) saturate(1.6);
+}
+:root[data-theme="vidro"] .lf-bar {
+  background-color: var(--lf-glass);
+}
+:root[data-theme="vidro"] [data-slot="dialog-overlay"],
+:root[data-theme="vidro"] [data-slot="sheet-overlay"] {
+  background-color: rgba(15, 35, 70, 0.12);
+}
+:root[data-theme="vidro"] h1 {
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+:root[data-theme="vidro"] .figure {
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+:root[data-theme="vidro"] .hud,
+:root[data-theme="vidro"] .brand {
+  font-family: var(--lf-font-sans);
+  font-weight: 700;
+}
+:root[data-theme="vidro"] [data-slot="progress-track"] {
+  box-shadow: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  :root[data-theme="vidro"] .lf-nav-item:hover {
+    background-color: rgba(15, 35, 70, 0.05);
+  }
+  :root[data-theme="vidro"] [data-slot="card"].cursor-pointer:hover {
+    box-shadow: var(--lf-card-shadow), 0 0 0 1px rgba(var(--lf-signal-rgb), 0.35);
+  }
+}
+
+/* Fundo do Vidro: manchas grandes de gradiente radial (sem filtro de desfoque, leve) flutuando devagar */
+.lf-aurora {
+  background: var(--lf-bg);
+}
+.lf-aurora-blob {
+  position: absolute;
+  border-radius: 9999px;
+  will-change: transform;
+  animation: lf-aurora-drift 38s ease-in-out infinite alternate;
+}
+.lf-aurora-a {
+  width: 70vmax;
+  height: 70vmax;
+  left: -18vmax;
+  top: -22vmax;
+  background: radial-gradient(closest-side, rgba(79, 185, 232, 0.55), transparent);
+}
+.lf-aurora-b {
+  width: 60vmax;
+  height: 60vmax;
+  right: -16vmax;
+  top: 8vh;
+  background: radial-gradient(closest-side, rgba(60, 201, 165, 0.42), transparent);
+  animation-duration: 46s;
+  animation-delay: -12s;
+}
+.lf-aurora-c {
+  width: 55vmax;
+  height: 55vmax;
+  left: 18vw;
+  bottom: -26vmax;
+  background: radial-gradient(closest-side, rgba(244, 167, 124, 0.42), transparent);
+  animation-duration: 52s;
+  animation-delay: -24s;
+}
+.lf-aurora-d {
+  width: 40vmax;
+  height: 40vmax;
+  right: 10vw;
+  bottom: -10vmax;
+  background: radial-gradient(closest-side, rgba(37, 130, 212, 0.3), transparent);
+  animation-duration: 42s;
+  animation-delay: -6s;
+}
+@keyframes lf-aurora-drift {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(6vmax, 4vmax, 0) scale(1.08);
+  }
+  100% {
+    transform: translate3d(-4vmax, 7vmax, 0) scale(0.96);
+  }
+}
+/* miniatura do tema no menu */
+.lf-aurora-tile {
+  background:
+    radial-gradient(60% 80% at 15% 20%, rgba(79, 185, 232, 0.9), transparent),
+    radial-gradient(60% 80% at 90% 40%, rgba(60, 201, 165, 0.8), transparent),
+    radial-gradient(70% 70% at 50% 110%, rgba(244, 167, 124, 0.9), transparent),
+    #edf3f9;
+}
+
 @media (prefers-reduced-motion: reduce) {
   :root {
     --lf-dur-launch: 0ms;
@@ -356,7 +488,8 @@
   .lf-page[data-leaving],
   .lf-loading,
   .lf-loading-core,
-  .lf-loading-dots > span {
+  .lf-loading-dots > span,
+  .lf-aurora-blob {
     animation: none;
   }
   /* sem movimento: os raios ficam acesos, parados */

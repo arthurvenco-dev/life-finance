@@ -229,7 +229,7 @@ export default function ReportsPage() {
 
 function FlowTotal({ label, value, className }: { label: string; value: number; className: string }) {
   return (
-    <div className="flex min-w-0 flex-col gap-0.5 rounded-lg bg-white/3 px-2.5 py-2 sm:px-3">
+    <div className="flex min-w-0 flex-col gap-0.5 rounded-lg bg-foreground/3 px-2.5 py-2 sm:px-3">
       <dt className="hud truncate text-[9px]">{label}</dt>
       <dd className={`text-xs whitespace-nowrap tabular-nums sm:text-sm ${className}`}>{formatBRL(Math.round(value * 100))}</dd>
     </div>

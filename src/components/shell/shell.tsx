@@ -3,6 +3,7 @@ import { Route, Routes, useLocation } from 'react-router'
 import { QuickEntryProvider } from '@/components/forms/quick-entry'
 import { RAYS } from '@/config/tabs'
 import { useIsDesktop } from '@/hooks/use-media-query'
+import { useTheme } from '@/hooks/use-theme'
 import { DesktopChrome, MobileHeader, MobileTabBar } from './app-nav'
 import { BlackHole } from './black-hole'
 
@@ -31,6 +32,8 @@ export function Shell() {
   const location = useLocation()
   const isDesktop = useIsDesktop()
   const isHome = location.pathname === '/'
+  // fundo de manchas (Vidro) fica parado atrás de tudo; a gravura rola com o Início no celular
+  const raysHome = useTheme().home !== 'panel'
 
   // Cada tela começa do topo.
   useEffect(() => {
@@ -40,7 +43,7 @@ export function Shell() {
   return (
     <QuickEntryProvider>
       {/* A gravura aparece inteira no Início (no celular, rola junto com a página); nas funções fica escurecida e desfocada. */}
-      <BlackHole layout={isDesktop ? 'desktop' : 'mobile'} dim={!isHome} scrolls={!isDesktop && isHome} />
+      <BlackHole layout={isDesktop ? 'desktop' : 'mobile'} dim={!isHome} scrolls={!isDesktop && isHome && raysHome} />
       {isDesktop ? <DesktopChrome isHome={isHome} /> : <MobileHeader />}
       <Suspense fallback={null}>
         <Routes>

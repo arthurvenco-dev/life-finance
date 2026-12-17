@@ -195,7 +195,7 @@ export default function InvestmentsPage() {
                               {formatBRL(value)} · {pct}%
                             </span>
                           </div>
-                          <div className="h-1 overflow-hidden rounded-full bg-white/8">
+                          <div className="h-1 overflow-hidden rounded-full bg-foreground/8">
                             <span className="block h-full bg-signal" style={{ width: `${pct}%` }} />
                           </div>
                         </div>

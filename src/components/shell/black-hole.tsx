@@ -39,22 +39,28 @@ export const BlackHole = memo(function BlackHole({
         <SpinningImage key={bg.src} layout={layout} stage={stage} bg={bg} />
       ) : bg.kind === 'still' ? (
         <StillImage key={bg.src} layout={layout} stage={stage} bg={bg} />
+      ) : bg.kind === 'aurora' ? (
+        <Aurora />
       ) : (
-        <video
-          className="absolute inset-0 size-full object-cover"
-          src={bg.src}
-          poster={bg.poster}
-          autoPlay={!reduced}
-          muted
-          loop
-          playsInline
-        />
+        <video className="absolute inset-0 size-full object-cover" src={bg.src} poster={bg.poster} autoPlay={!reduced} muted loop playsInline />
       )}
       {/* Quando rola com a página, a imagem se dissolve no fundo em vez de terminar numa linha */}
       {scrolls ? <div className="absolute inset-x-0 bottom-0 h-1/3 bg-linear-to-b from-transparent to-(--lf-bg)" /> : null}
     </div>
   )
 })
+
+/** Manchas de cor grandes e suaves que flutuam devagar (só transform, sem filtro de desfoque). */
+function Aurora() {
+  return (
+    <div className="lf-aurora absolute inset-0">
+      <span className="lf-aurora-blob lf-aurora-a" />
+      <span className="lf-aurora-blob lf-aurora-b" />
+      <span className="lf-aurora-blob lf-aurora-c" />
+      <span className="lf-aurora-blob lf-aurora-d" />
+    </div>
+  )
+}
 
 function SpinningImage({ layout, stage, bg }: { layout: StageLayout; stage: Stage; bg: BackgroundConfig }) {
   if (bg.kind !== 'image') return null

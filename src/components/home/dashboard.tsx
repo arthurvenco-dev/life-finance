@@ -149,7 +149,7 @@ export function Dashboard({ column = false }: { column?: boolean }) {
                     </span>
                   </div>
                   <div
-                    className="h-1.5 overflow-hidden rounded-full bg-white/8"
+                    className="h-1.5 overflow-hidden rounded-full bg-foreground/8"
                     role="progressbar"
                     aria-label={`${category.name}: ${pct}% do limite`}
                     aria-valuenow={Math.min(pct, 100)}

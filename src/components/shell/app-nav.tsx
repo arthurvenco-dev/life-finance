@@ -5,6 +5,7 @@ import { useQuickEntry } from '@/components/forms/quick-entry-context'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { TABS, tabByPath, type TabConfig } from '@/config/tabs'
+import { useTheme } from '@/hooks/use-theme'
 import { cn } from '@/lib/utils'
 import { MonthSwitch, UserMenu } from './user-menu'
 
@@ -30,14 +31,12 @@ function isActive(tab: TabConfig, pathname: string) {
 export function DesktopChrome({ isHome }: { isHome: boolean }) {
   const { pathname } = useLocation()
   const openEntry = useQuickEntry()
+  // a home em painel já tem o botão grande de lançamento
+  const panelHome = useTheme().home === 'panel'
+  const hideFab = isHome && panelHome
   return (
     <>
-      <header
-        className={cn(
-          'fixed inset-x-0 top-0 z-30 flex h-14 items-center justify-between gap-6 px-(--lf-gutter)',
-          !isHome && 'border-b border-line bg-(--lf-bg)/75 backdrop-blur-md',
-        )}
-      >
+      <header className={cn('fixed inset-x-0 top-0 z-30 flex h-14 items-center justify-between gap-6 px-(--lf-gutter)', !isHome && 'lf-bar border-b')}>
         <div className="flex min-w-0 items-center gap-4">
           <DesktopMenu pathname={pathname} />
           <NavLink to="/" className="shrink-0 rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
@@ -47,13 +46,15 @@ export function DesktopChrome({ isHome }: { isHome: boolean }) {
         <UserMenu align="end" />
       </header>
 
-      <div className="fixed bottom-4 left-(--lf-gutter) z-30">
-        <Button onClick={() => openEntry()} className="shadow-(--lf-glow-fab)">
-          <Plus data-icon="inline-start" />
-          Novo lançamento
-        </Button>
-      </div>
-      <div className="fixed right-(--lf-gutter) bottom-4 z-30 flex h-9 items-center rounded-full bg-(--lf-bg)/60 px-2 backdrop-blur-md">
+      {hideFab ? null : (
+        <div className="fixed bottom-4 left-(--lf-gutter) z-30">
+          <Button onClick={() => openEntry()} className="shadow-(--lf-glow-fab)">
+            <Plus data-icon="inline-start" />
+            Novo lançamento
+          </Button>
+        </div>
+      )}
+      <div className="fixed right-(--lf-gutter) bottom-4 z-30 lf-bar flex h-9 items-center rounded-full px-2">
         <MonthSwitch />
       </div>
     </>
@@ -66,6 +67,8 @@ export function DesktopChrome({ isHome }: { isHome: boolean }) {
  */
 function DesktopMenu({ pathname }: { pathname: string }) {
   const [open, setOpen] = useState(false)
+  // no tema com Início em painel, o painel já está na home: a gaveta fica só com as funções
+  const panelHome = useTheme().home === 'panel'
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <Button variant="ghost" size="icon" aria-label="Abrir menu" aria-expanded={open} onClick={() => setOpen(true)}>
@@ -92,7 +95,7 @@ function DesktopMenu({ pathname }: { pathname: string }) {
                   aria-current={active ? 'page' : undefined}
                   className={cn(
                     'lf-nav-item flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm text-muted-foreground',
-                    active && 'bg-white/8 text-foreground',
+                    active && 'bg-foreground/8 text-foreground',
                   )}
                 >
                   <t.icon className={cn('size-4 shrink-0', active && 'text-signal')} />
@@ -101,9 +104,11 @@ function DesktopMenu({ pathname }: { pathname: string }) {
               )
             })}
           </nav>
-          <Suspense fallback={null}>
-            <Dashboard column />
-          </Suspense>
+          {panelHome ? null : (
+            <Suspense fallback={null}>
+              <Dashboard column />
+            </Suspense>
+          )}
         </div>
       </SheetContent>
     </Sheet>
@@ -115,7 +120,7 @@ export function MobileHeader() {
   const { pathname } = useLocation()
   const tab = tabByPath(pathname)
   return (
-    <header className="fixed inset-x-0 top-0 z-30 border-b border-line bg-(--lf-bg)/80 pt-[env(safe-area-inset-top)] backdrop-blur-md">
+    <header className="fixed inset-x-0 top-0 z-30 lf-bar border-b pt-[env(safe-area-inset-top)]">
       <div className="flex h-12 items-center justify-between gap-2 px-4">
         <Brand />
         <span className="sr-only">{tab.name}</span>
@@ -156,10 +161,7 @@ export function MobileTabBar() {
 
   return (
     <>
-      <nav
-        aria-label="Funcionalidades"
-        className="fixed inset-x-0 bottom-0 z-30 flex items-end border-t border-line bg-(--lf-bg)/85 px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur-md"
-      >
+      <nav aria-label="Funcionalidades" className="fixed inset-x-0 bottom-0 z-30 flex items-end lf-bar border-t px-1 pb-[env(safe-area-inset-bottom)]">
         {item(main[0])}
         {item(main[1])}
         <div className="flex flex-1 justify-center pb-1.5">
@@ -209,4 +211,3 @@ export function MobileTabBar() {
     </>
   )
 }
-

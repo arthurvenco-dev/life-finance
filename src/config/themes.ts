@@ -10,6 +10,8 @@ export interface Theme {
   name: string
   description: string
   background: BackgroundConfig
+  /** Início: os raios saindo do fundo (padrão) ou o painel com saldo e lançamento rápido. */
+  home?: 'rays' | 'panel'
   /** Onde nascem os raios neste tema (fração da tela), se diferente do padrão. */
   stage?: Partial<Record<StageLayout, Partial<Stage>>>
 }
@@ -39,6 +41,14 @@ export const THEMES = [
     name: 'Observatório',
     description: 'Preto e branco',
     background: BACKGROUND_OBSERVATORIO,
+  },
+  {
+    id: 'vidro',
+    name: 'Vidro',
+    description: 'Claro, vidro fosco',
+    background: { kind: 'aurora' },
+    /** Início próprio: saldo e lançamento rápido, sem o seletor de raios. */
+    home: 'panel',
   },
 ] as const satisfies readonly Theme[]
 

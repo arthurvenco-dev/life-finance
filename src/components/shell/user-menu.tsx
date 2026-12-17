@@ -29,7 +29,8 @@ function Avatar({ name, size = 'sm' }: { name: string; size?: 'sm' | 'lg' }) {
 
 /** Miniatura do tema: um recorte da imagem de fundo dele. */
 function ThemeTile({ theme, active }: { theme: Theme; active: boolean }) {
-  const src = theme.background.kind === 'video' ? theme.background.poster : theme.background.src
+  const bg = theme.background
+  const src = bg.kind === 'video' ? bg.poster : bg.kind === 'aurora' ? undefined : bg.src
   return (
     <button
       type="button"
@@ -50,7 +51,9 @@ function ThemeTile({ theme, active }: { theme: Theme; active: boolean }) {
             theme.id === 'observatorio' && 'grayscale',
           )}
         />
-      ) : null}
+      ) : (
+        <span aria-hidden className="lf-aurora-tile absolute inset-0 transition-transform duration-300 ease-(--lf-ease-out) group-hover/tile:scale-105" />
+      )}
       <span aria-hidden className="absolute inset-0 bg-linear-to-t from-black/85 via-black/30 to-transparent" />
       <span className="relative text-[13px] font-medium text-white">{theme.name}</span>
       <span className="relative text-[10.5px] text-white/70">{theme.description}</span>
@@ -65,7 +68,7 @@ function ThemeTile({ theme, active }: { theme: Theme; active: boolean }) {
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex min-w-0 flex-col gap-0.5 rounded-md bg-white/4 px-2.5 py-2 ring-1 ring-glass-line">
+    <div className="flex min-w-0 flex-col gap-0.5 rounded-md bg-foreground/4 px-2.5 py-2 ring-1 ring-glass-line">
       <span className="hud truncate text-[9px] tracking-[0.16em]">{label}</span>
       <span className="figure truncate text-lg leading-tight">{value}</span>
     </div>
@@ -157,13 +160,7 @@ export function MonthSwitch({ compact = false }: { compact?: boolean }) {
       >
         {compact ? `${monthShort(month)} ${month.slice(0, 4)}` : monthLabel(month)}
       </button>
-      <Button
-        variant="ghost"
-        size="icon-xs"
-        aria-label="Próximo mês"
-        disabled={isCurrent}
-        onClick={() => setMonth(addMonths(month, 1))}
-      >
+      <Button variant="ghost" size="icon-xs" aria-label="Próximo mês" disabled={isCurrent} onClick={() => setMonth(addMonths(month, 1))}>
         <ChevronRight />
       </Button>
     </div>

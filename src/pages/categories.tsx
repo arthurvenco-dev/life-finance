@@ -61,7 +61,7 @@ export default function CategoriesPage() {
               <ul className="flex flex-col gap-1">
                 {db.categories.map((c) => (
                   <li key={c.id} className="flex items-center gap-2">
-                    <span aria-hidden className="size-3 shrink-0 rounded-full ring-1 ring-white/20" style={{ background: monoColor(c.color) }} />
+                    <span aria-hidden className="size-3 shrink-0 rounded-full ring-1 ring-foreground/20" style={{ background: monoColor(c.color) }} />
                     <Input
                       aria-label={`Nome da categoria ${c.name}`}
                       defaultValue={c.name}

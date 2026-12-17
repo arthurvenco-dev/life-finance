@@ -178,3 +178,89 @@
   }
 }
 
+
+/*
+ * Vidro: tema claro. Fundo claro com manchas azul-céu, menta e pêssego;
+ * só o que flutua (gaveta, barras, janelas) é vidro fosco; os cartões das páginas são brancos e quase sólidos.
+ * Fonte arredondada (Nunito) em tudo; azul-céu como destaque; verde e vermelho para entradas e saídas.
+ */
+:root[data-theme="vidro"] {
+  --lf-bg: #edf3f9;
+  --lf-line: rgba(15, 35, 70, 0.08);
+  --lf-line-strong: rgba(15, 35, 70, 0.16);
+  --lf-text: #0f1d33;
+  --lf-muted: #5a6b82;
+  --lf-faint: #9aa8bb;
+
+  --lf-signal: #2582d4;
+  --lf-signal-rgb: 37, 130, 212;
+  --lf-pos: #0d9470;
+  --lf-neg: #d8435a;
+  --lf-danger: #d33a4f;
+  --lf-primary-ink: #ffffff;
+
+  --lf-ray-1: #2582d4;
+  --lf-ray-2: #4fb9e8;
+  --lf-ray-3: #3cc9a5;
+  --lf-ray-4: #f4a77c;
+  --lf-ray-label-on: #0f1d33;
+  --lf-ray-label-off: #0f1d33;
+  --lf-ray-label-glow: rgba(255, 255, 255, 0.9);
+  --lf-ray-label-bg: rgba(255, 255, 255, 0.85);
+
+  --lf-chart-1: #2582d4;
+  --lf-chart-2: #3cc9a5;
+  --lf-chart-3: #f4a77c;
+  --lf-chart-4: #8db7e6;
+  --lf-chart-5: #b5c3d4;
+  --lf-category-tint: #2582d4;
+
+  --lf-bar: linear-gradient(90deg, #4fb9e8, #2582d4);
+  --lf-track: rgba(15, 35, 70, 0.08);
+
+  /* vidro das camadas que flutuam; os cartões usam --lf-card */
+  --lf-glass: rgba(255, 255, 255, 0.5);
+  --lf-glass-strong: rgba(255, 255, 255, 0.66);
+  --lf-glass-line: rgba(255, 255, 255, 0.75);
+  --lf-glass-blur: 24px;
+  --lf-glass-shadow: 0 1px 0 rgba(255, 255, 255, 0.8) inset, 0 10px 40px rgba(20, 50, 100, 0.14);
+  --lf-card: rgba(255, 255, 255, 0.88);
+  --lf-card-line: rgba(15, 35, 70, 0.07);
+  --lf-card-shadow: 0 1px 2px rgba(20, 50, 100, 0.06), 0 8px 28px rgba(20, 50, 100, 0.07);
+  --lf-tick: transparent;
+  --lf-tick-size: 0px;
+
+  --lf-glow-fab: 0 8px 24px rgba(37, 130, 212, 0.35);
+  --lf-glow-focus: 0 0 0 2px #fff, 0 0 0 4px rgba(37, 130, 212, 0.55);
+
+  --lf-font-display: 'Nunito Variable', ui-rounded, system-ui, sans-serif;
+  --lf-font-sans: 'Nunito Variable', ui-rounded, system-ui, sans-serif;
+  --lf-hud-size: 11px;
+  --lf-hud-tracking: 0.08em;
+  --lf-brand-tracking: 0.3em;
+
+  /* sem escurecer nem desfocar o fundo nas funções */
+  --lf-bg-dim: 1;
+  --lf-bg-blur: 0px;
+  --lf-bg-filter: none;
+  --lf-vignette: none;
+}
+
+/* Celular: desfoque mais leve (pesa menos em aparelhos simples) */
+@media (max-width: 1023px) {
+  :root[data-theme="vidro"] {
+    --lf-glass-blur: 14px;
+    --lf-glass: rgba(255, 255, 255, 0.62);
+    --lf-glass-strong: rgba(255, 255, 255, 0.78);
+  }
+}
+
+/* "Reduzir transparência" ligado no aparelho: painéis sólidos */
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-theme="vidro"] {
+    --lf-glass: #f8fbfe;
+    --lf-glass-strong: #ffffff;
+    --lf-glass-blur: 0px;
+    --lf-card: #ffffff;
+  }
+}

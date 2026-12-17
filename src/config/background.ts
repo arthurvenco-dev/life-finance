@@ -35,6 +35,8 @@ export type BackgroundConfig =
       spin?: boolean
     }
   | { kind: 'video'; src: string; poster?: string }
+  /** Manchas de cor suaves e desfocadas que se mexem devagar (tema Vidro); as cores vêm de --lf-aurora-*. */
+  | { kind: 'aurora' }
 
 /** Fundo do tema "Observatório" (preto e branco). Os outros temas ficam em config/themes.ts. */
 export const BACKGROUND_OBSERVATORIO: BackgroundConfig = {
