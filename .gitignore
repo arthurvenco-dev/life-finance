@@ -32,7 +32,7 @@ supabase/.temp
 
 # Imagens de trabalho que não vão para o repositório público
 /image.png
-/public/media/.png
+/public/media/buraco-negro*
 
 .vercel
 .env*
