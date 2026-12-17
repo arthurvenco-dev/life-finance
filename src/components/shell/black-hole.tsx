@@ -91,32 +91,54 @@ function SpinningImage({ layout, stage, bg }: { layout: StageLayout; stage: Stag
 /** Imagem parada cobrindo a tela, com o ponto focal sobre a origem dos raios e uma respiração lenta. */
 function StillImage({ layout, stage, bg }: { layout: StageLayout; stage: Stage; bg: BackgroundConfig }) {
   if (bg.kind !== 'still') return null
-  const { src, width, height, fx, fy, cover, frame } = bg
+  const { src, width, height, fx, fy, cover, frame, spin } = bg
+  const spinMask = `radial-gradient(circle closest-side at ${fx * 100}% ${fy * 100}%, #000 62%, transparent 96%)`
   const k = cover[layout]
   const fh = frame?.[layout]
   // Quadro: altura fixa e laterais fundidas. Senão, largura que cobre a tela nos dois sentidos.
   const w = fh ? `${((fh * 100 * width) / height).toFixed(2)}vh` : `max(${k * 100}vw, ${((k * 100 * width) / height).toFixed(2)}vh)`
   // só as bordas se fundem no fundo; o miolo da gravura fica inteiro
-  const fade = fh ? 'linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent)' : undefined
+  // (no celular o quadro é mais largo que a tela, então quem se funde são as bordas de cima e de baixo)
+  const fade = fh
+    ? layout === 'mobile'
+      ? 'linear-gradient(180deg, transparent, #000 12%, #000 78%, transparent)'
+      : 'linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent)'
+    : undefined
+  const size: CSSProperties = { width: w, aspectRatio: `${width} / ${height}` }
   return (
     <>
       <div className="absolute" style={{ left: `${stage.cx * 100}%`, top: `${stage.cy * 100}%` }}>
-        <img
-          src={src}
-          alt=""
-          decoding="async"
-          fetchPriority="high"
-          draggable={false}
-          className="lf-breathe absolute max-w-none select-none"
+        {/* O quadro respira; a foto parada cobre a tela e, se o tema pedir, uma cópia do miolo gira em volta do centro. */}
+        <div
+          className="lf-breathe absolute"
           style={{
-            width: w,
-            aspectRatio: `${width} / ${height}`,
+            ...size,
             transform: `translate(${-fx * 100}%, ${-fy * 100}%)`,
             transformOrigin: `${fx * 100}% ${fy * 100}%`,
             WebkitMaskImage: fade,
             maskImage: fade,
           }}
-        />
+        >
+          <img src={src} alt="" decoding="async" fetchPriority="high" draggable={false} className="absolute inset-0 size-full max-w-none select-none" />
+          {spin ? (
+            <div className="lf-spin absolute size-0" style={{ left: `${fx * 100}%`, top: `${fy * 100}%` }}>
+              <img
+                src={src}
+                alt=""
+                decoding="async"
+                draggable={false}
+                className="absolute max-w-none select-none"
+                style={{
+                  ...size,
+                  transform: `translate(${-fx * 100}%, ${-fy * 100}%)`,
+                  // só o círculo em volta do buraco gira; a borda se dissolve na foto parada
+                  WebkitMaskImage: spinMask,
+                  maskImage: spinMask,
+                }}
+              />
+            </div>
+          ) : null}
+        </div>
       </div>
       {/* Vinheta: escurece as bordas para o texto do HUD ler bem */}
       <div className="absolute inset-0" style={{ background: 'var(--lf-vignette)' }} />

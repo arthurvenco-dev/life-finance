@@ -31,21 +31,24 @@ export type BackgroundConfig =
       cover: { desktop: number; mobile: number }
       /** Em vez de cobrir, mostra a imagem com esta altura (fração da tela) e funde as laterais no fundo. */
       frame?: Partial<Record<'desktop' | 'mobile', number>>
+      /** Gira o círculo em volta de (fx, fy), como um disco, por cima da foto parada. */
+      spin?: boolean
     }
   | { kind: 'video'; src: string; poster?: string }
 
 /** Fundo do tema "Observatório" (preto e branco). Os outros temas ficam em config/themes.ts. */
 export const BACKGROUND_OBSERVATORIO: BackgroundConfig = {
-  kind: 'image',
-  // Imagem anterior (fogo): '/media/buraco-negro.webp', 1900x1382, hx 0.582, hy 0.499, tilt -21, squash 0.55, scale 1.64/2.95
+  // Foto cobrindo a tela; (fx, fy) é o centro do buraco, de onde saem os raios. O anel em volta gira.
+  kind: 'still',
+  spin: true,
   src: '/media/buraco-negro-pb.png',
-  width: 640,
-  height: 360,
-  hx: 0.492,
-  hy: 0.54,
-  tilt: 0,
-  squash: 1,
-  scale: { desktop: 1.15, mobile: 2.2 },
+  width: 1344,
+  height: 756,
+  fx: 0.5,
+  fy: 0.496,
+  cover: { desktop: 1.05, mobile: 1 },
+  // No celular (tela em pé) a foto deitada aparece inteira no alto, com as bordas de cima e de baixo se dissolvendo.
+  frame: { mobile: 0.62 },
 }
 
 /** Posição e escala do buraco negro em cada layout (frações da tela). */

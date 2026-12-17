@@ -161,6 +161,14 @@
   }
 }
 
+/* Observatório: o nome selecionado é preto numa etiqueta branca; os demais, claros com sombra escura. */
+:root[data-theme="observatorio"] {
+  --lf-ray-label-on: #0a0a0a;
+  --lf-ray-label-off: #d6d5d1;
+  --lf-ray-label-glow: rgba(0, 0, 0, 0.9);
+  --lf-ray-label-bg: rgba(255, 255, 255, 0.92);
+}
+
 @media (min-width: 1024px) {
   :root {
     --lf-frame-x: 28px;
