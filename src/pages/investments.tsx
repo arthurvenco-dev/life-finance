@@ -1,7 +1,8 @@
-import { useState, type FormEvent } from 'react'
-import { Pencil, Plus } from 'lucide-react'
+import { lazy, Suspense, useState, type FormEvent } from 'react'
+import { FileUp, Pencil, Plus } from 'lucide-react'
 import { toast } from 'sonner'
 import { MoneyInput } from '@/components/forms/money-input'
+import { INVESTMENT_TYPES } from '@/config/investment-types'
 import { SimpleSelect } from '@/components/forms/simple-select'
 import { TabPage } from '@/components/shell/tab-page'
 import { Badge } from '@/components/ui/badge'
@@ -18,17 +19,7 @@ import { useMe } from '@/hooks/session-context'
 import { mine } from '@/lib/finance'
 import { centsToInput, dayMonth, formatBRL, parseBRL, percent, todayISO } from '@/lib/format'
 
-const INVESTMENT_TYPES: Record<InvestmentType, string> = {
-  renda_fixa: 'Renda fixa',
-  tesouro: 'Tesouro Direto',
-  fundo: 'Fundo',
-  acao: 'Ações',
-  fii: 'FII',
-  cripto: 'Cripto',
-  previdencia: 'Previdência',
-  internacional: 'Ativos internacionais',
-  outro: 'Outro',
-}
+const B3Dialog = lazy(() => import('@/components/import/b3-dialog'))
 
 type DialogState = { investment?: Investment } | null
 
@@ -42,6 +33,7 @@ export default function InvestmentsPage() {
   const db = useDB()
   const { me } = useMe()
   const [dialog, setDialog] = useState<DialogState>(null)
+  const [b3Open, setB3Open] = useState(false)
   const list = mine(db.investments, me).toSorted((a, b) => b.balance - a.balance)
 
   const total = list.reduce((s, i) => s + i.balance, 0)
@@ -58,10 +50,16 @@ export default function InvestmentsPage() {
       title="Investimentos"
       description={`Total ${formatBRL(total)}`}
       actions={
-        <Button onClick={() => setDialog({})}>
-          <Plus data-icon="inline-start" />
-          Novo investimento
-        </Button>
+        <>
+          <Button variant="outline" onClick={() => setB3Open(true)}>
+            <FileUp data-icon="inline-start" />
+            Importar extrato B3
+          </Button>
+          <Button onClick={() => setDialog({})}>
+            <Plus data-icon="inline-start" />
+            Novo investimento
+          </Button>
+        </>
       }
     >
       {list.length === 0 ? (
@@ -71,8 +69,7 @@ export default function InvestmentsPage() {
               <EmptyHeader>
                 <EmptyTitle>Nenhum investimento ainda</EmptyTitle>
                 <EmptyDescription>
-                  Cadastre suas aplicações e atualize o valor quando conferir no banco. Em breve elas também poderão vir
-                  pelo Open Finance.
+                  Cadastre suas aplicações à mão ou importe o Extrato de Movimentação da B3 (PDF).
                 </EmptyDescription>
               </EmptyHeader>
               <EmptyContent>
@@ -177,6 +174,11 @@ export default function InvestmentsPage() {
           {dialog ? <InvestmentForm investment={dialog.investment} onDone={() => setDialog(null)} /> : null}
         </DialogContent>
       </Dialog>
+      {b3Open ? (
+        <Suspense fallback={null}>
+          <B3Dialog open={b3Open} onOpenChange={setB3Open} />
+        </Suspense>
+      ) : null}
     </TabPage>
   )
 }

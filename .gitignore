@@ -35,3 +35,9 @@ supabase/.temp
 .vercel
 .env*
 /public/media/paraiso.png
+
+# Extratos reais (nunca no repositório)
+/*.pdf
+/*.csv
+/*.ofx
+/*.xlsx
