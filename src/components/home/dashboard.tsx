@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { ArrowDownRight, ArrowUpRight, Check, PiggyBank, Wallet } from 'lucide-react'
 import { Link } from 'react-router'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -6,7 +6,7 @@ import { Progress } from '@/components/ui/progress'
 import { useDB } from '@/data/store'
 import { useMe } from '@/hooks/session-context'
 import { goalProgress, mine, monthTransactions, recurringChecklist, summarize } from '@/lib/finance'
-import { addMonths, dayMonth, formatBRL, percent } from '@/lib/format'
+import { dayMonth, formatBRL, percent } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 
@@ -19,7 +19,10 @@ export function Dashboard({ column = false }: { column?: boolean }) {
   const { me, month } = useMe()
   const txs = useMemo(() => mine(db.transactions, me), [db.transactions, me])
   const summary = useMemo(() => summarize(monthTransactions(txs, month)), [txs, month])
-  const prev = useMemo(() => summarize(monthTransactions(txs, addMonths(month, -1))), [txs, month])
+  // ano do mês escolhido (de janeiro a dezembro)
+  const year = month.slice(0, 4)
+  const yearSummary = useMemo(() => summarize(txs.filter((t) => t.date.startsWith(year))), [txs, year])
+  const lastYear = useMemo(() => summarize(txs.filter((t) => t.date.startsWith(String(Number(year) - 1)))), [txs, year])
 
   // vendidos ficam fora: o painel mostra o que ainda está aplicado
   const investments = useMemo(() => mine(db.investments, me).filter((i) => !i.soldDate), [db.investments, me])
@@ -41,19 +44,27 @@ export function Dashboard({ column = false }: { column?: boolean }) {
 
   return (
     <div className={cn('flex flex-col', column ? 'gap-3' : 'gap-6')}>
-      <section aria-label="Indicadores do mês" className={cn('grid grid-cols-2', column ? 'gap-2.5' : 'gap-3 lg:grid-cols-4 lg:gap-4')}>
+      <section aria-label="Indicadores" className={cn('grid grid-cols-2', column ? 'gap-2.5' : 'gap-3 lg:grid-cols-4 lg:gap-4')}>
         <Kpi
           column={column}
-          icon={Wallet}
-          label="Saldo do mês"
-          value={summary.balance}
-          tone={summary.balance >= 0 ? 'pos' : 'neg'}
-          note={delta(summary.balance, prev.balance)}
+          icon={ArrowUpRight}
+          label={`Entradas em ${year}`}
+          value={yearSummary.income}
+          tone="pos"
+          note={yearDelta(yearSummary.income, lastYear.income)}
+        />
+        <Kpi
+          column={column}
+          icon={ArrowDownRight}
+          label={`Saídas em ${year}`}
+          value={yearSummary.expense}
+          tone="neg"
+          note={yearDelta(yearSummary.expense, lastYear.expense)}
         />
         <Kpi
           column={column}
           icon={PiggyBank}
-          label="Investido"
+          label="Investimentos"
           value={invested}
           note={
             withCost.length
@@ -61,8 +72,18 @@ export function Dashboard({ column = false }: { column?: boolean }) {
               : `${investments.length} ${investments.length === 1 ? 'aplicação' : 'aplicações'}`
           }
         />
-        <Kpi column={column} icon={ArrowUpRight} label="Entradas" value={summary.income} tone="pos" note={delta(summary.income, prev.income)} />
-        <Kpi column={column} icon={ArrowDownRight} label="Saídas" value={summary.expense} tone="neg" note={delta(summary.expense, prev.expense)} />
+        <Kpi column={column} icon={Wallet} label="Saldo do mês" value={summary.balance} tone={summary.balance >= 0 ? 'pos' : 'neg'}>
+          <dl className="flex flex-col gap-0.5 text-[11px] tabular-nums">
+            <div className="flex justify-between gap-2">
+              <dt className="text-muted-foreground">Entradas</dt>
+              <dd className="text-pos">{formatBRL(summary.income)}</dd>
+            </div>
+            <div className="flex justify-between gap-2">
+              <dt className="text-muted-foreground">Saídas</dt>
+              <dd className="text-neg">− {formatBRL(summary.expense)}</dd>
+            </div>
+          </dl>
+        </Kpi>
       </section>
 
 
@@ -138,8 +159,10 @@ function Kpi({
   note,
   tone,
   column,
+  children,
 }: {
   column?: boolean
+  children?: ReactNode
   icon: typeof Wallet
   label: string
   value: number
@@ -157,14 +180,15 @@ function Kpi({
           {formatBRL(value)}
         </div>
         {note ? <div className="truncate text-[11px] text-muted-foreground">{note}</div> : null}
+        {children}
       </CardContent>
     </Card>
   )
 }
 
-/** Variação contra o mês anterior. */
-function delta(now: number, before: number) {
-  if (before === 0) return now === 0 ? 'sem movimento' : 'sem dados do mês anterior'
+/** Variação contra o ano anterior. */
+function yearDelta(now: number, before: number) {
+  if (before === 0) return now === 0 ? 'sem movimento' : 'de janeiro a dezembro'
   const p = Math.round(((now - before) / Math.abs(before)) * 100)
-  return `${p >= 0 ? '+' : '−'}${Math.abs(p)}% vs. mês anterior`
+  return `${p >= 0 ? '+' : '−'}${Math.abs(p)}% vs. ano anterior`
 }
