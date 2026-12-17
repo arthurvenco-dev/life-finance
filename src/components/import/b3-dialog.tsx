@@ -28,6 +28,15 @@ function findExisting(list: Investment[], pos: B3Position) {
   return list.find((i) => i.type === pos.type && normalizeText(i.name) === normalizeText(pos.name))
 }
 
+/**
+ * Ativo aberto que já está na aba com outro valor aplicado: provavelmente você ajustou à mão
+ * (ex.: caixinha com resgates que a B3 não informa). Começa desmarcado para não sobrescrever.
+ */
+function editedInApp(list: Investment[], pos: B3Position) {
+  const match = findExisting(list, pos)
+  return !pos.closed && !!match && !match.soldDate && match.invested !== undefined && match.invested !== pos.invested
+}
+
 /** Ativos que entram: os ainda aplicados e os vendidos/resgatados no período. */
 function importable(positions: B3Position[]) {
   return positions.filter((p) => (p.closed ? p.soldCost > 0 : p.invested > 0))
@@ -58,7 +67,8 @@ export default function B3Dialog({ open, onOpenChange }: { open: boolean; onOpen
     setStep({ kind: 'file', reading: true })
     try {
       const statement = await parseB3PDF(file)
-      setStep({ kind: 'review', statement, selected: new Set(importable(statement.positions).map((p) => p.key)) })
+      const preselected = importable(statement.positions).filter((p) => !editedInApp(mineList, p))
+      setStep({ kind: 'review', statement, selected: new Set(preselected.map((p) => p.key)) })
     } catch (err) {
       setStep({ kind: 'file', error: err instanceof PdfReadError ? err.message : 'Não consegui ler esse extrato.' })
     }
@@ -193,9 +203,12 @@ function Review({
                     <span className="truncate">{p.name}</span>
                     <Badge variant="outline">{INVESTMENT_TYPES[p.type]}</Badge>
                     <Badge variant={match ? 'secondary' : 'default'}>{match ? 'Atualiza' : 'Novo'}</Badge>
+                    {editedInApp(existing, p) ? <Badge variant="outline">Diferente na aba</Badge> : null}
                   </span>
                   <span className="truncate text-xs text-muted-foreground">
-                    {p.institution} · última movimentação em {dayMonth(p.lastDate)}
+                    {editedInApp(existing, p) && match
+                      ? `Na aba: aplicado ${formatBRL(match.invested ?? 0)}, valor atual ${formatBRL(match.balance)}. Marque só se o extrato estiver certo.`
+                      : `${p.institution} · última movimentação em ${dayMonth(p.lastDate)}`}
                   </span>
                 </div>
                 <span className="text-sm whitespace-nowrap tabular-nums">{formatBRL(p.invested)}</span>
