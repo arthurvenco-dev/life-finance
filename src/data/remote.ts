@@ -29,6 +29,7 @@ interface TransactionRow {
   fit_id: string | null
   import_key: string | null
   recurring_id: string | null
+  investment_id: string | null
   created_at: string
 }
 interface RecurringRow {
@@ -100,6 +101,7 @@ export const fromRow = {
     fitId: undef(r.fit_id),
     importKey: undef(r.import_key),
     recurringId: undef(r.recurring_id),
+    investmentId: undef(r.investment_id),
     createdAt: Date.parse(r.created_at),
   }),
   recurring: (r: RecurringRow): Recurring => ({
@@ -184,6 +186,7 @@ export const toRow = {
       fitId: (v) => ['fit_id', v],
       importKey: (v) => ['import_key', v],
       recurringId: (v) => ['recurring_id', v],
+      investmentId: (v) => ['investment_id', v],
       createdAt: (v) => ['created_at', new Date(v).toISOString()],
     }),
   recurring: (r: Partial<Recurring>) =>

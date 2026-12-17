@@ -22,14 +22,14 @@ export const THEMES = [
     // Gustave Doré, ilustração do Paraíso de Dante (domínio público).
     background: {
       kind: 'still',
-      src: '/media/paraiso.png',
+      src: '/media/paraiso.webp',
       width: 1084,
       height: 1451,
       fx: 0.56,
       fy: 0.33,
       cover: { desktop: 1.1, mobile: 1.15 },
-      // No computador a gravura é retrato: mostra inteira, como um quadro, fundida nas laterais.
-      frame: { desktop: 1.22 },
+      // No computador a gravura é retrato: um quadro alto (1,5× a tela) para ocupar mais largura; o preto das laterais fica estreito.
+      frame: { desktop: 1.5 },
     },
     // Os raios saem do brilho entre os anjos.
     stage: { desktop: { cx: 0.52, cy: 0.42 }, mobile: { cx: 0.55, cy: 0.27 } },

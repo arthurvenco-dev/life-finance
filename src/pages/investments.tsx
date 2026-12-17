@@ -26,6 +26,7 @@ const INVESTMENT_TYPES: Record<InvestmentType, string> = {
   fii: 'FII',
   cripto: 'Cripto',
   previdencia: 'Previdência',
+  internacional: 'Ativos internacionais',
   outro: 'Outro',
 }
 

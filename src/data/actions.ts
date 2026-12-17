@@ -203,6 +203,7 @@ export function addInvestment(input: Omit<Investment, 'id' | 'source' | 'externa
   const inv: Investment = { ...input, source: 'manual', id: newId() }
   updateDB((db) => ({ ...db, investments: [...db.investments, inv] }))
   void persist('investimento', () => supabase.from('investments').insert(toRow.investment(inv)))
+  return inv
 }
 
 export function updateInvestment(id: string, patch: Partial<Investment>) {

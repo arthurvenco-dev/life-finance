@@ -36,3 +36,4 @@ supabase/.temp
 
 .vercel
 .env*
+/public/media/paraiso.png

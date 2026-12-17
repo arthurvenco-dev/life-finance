@@ -47,6 +47,7 @@ Quando um arquivo novo aparecer em `supabase/migrations/`, rode-o no **SQL Edito
 - `20261216130000_investments.sql`: tabela da tela de Investimentos.
 - `20261216140000_open_finance.sql`: Open Finance (veja [OPEN-FINANCE.md](OPEN-FINANCE.md)).
 - `20261217120000_security.sql`: checklist de segurança (veja [SEGURANCA.md](SEGURANCA.md)).
+- `20261218120000_investment_link.sql`: extrato → investimentos (tipo "Ativos internacionais" e ligação do lançamento ao investimento).
 
 ## Observações
 - O plano gratuito pausa o projeto depois de ~7 dias sem uso; basta reativar no painel.

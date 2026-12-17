@@ -80,8 +80,9 @@ export function readLines(lines: string[], today = new Date()): ParsedRow[] {
       line = line.slice(num[0].length)
     } else if (txt) {
       const m = MONTHS[txt[2].toLowerCase().slice(0, 3)]
+      const d = Number(txt[1])
       const y = txt[3] ? Number(txt[3]) : baseYear
-      date = iso(y, m, Number(txt[1]))
+      if (m && d >= 1 && d <= 31) date = iso(y, m, d)
       line = line.slice(txt[0].length)
     }
     if (date) lastDate = date

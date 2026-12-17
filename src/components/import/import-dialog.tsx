@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type DragEvent } from 'react'
-import { FileUp, Link2 } from 'lucide-react'
+import { FileUp, Link2, TrendingUp } from 'lucide-react'
 import { toast } from 'sonner'
 import { SimpleSelect } from '@/components/forms/simple-select'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -9,7 +9,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { addTransactions, learnRule, updateAccount } from '@/data/actions'
+import { addCategory, addInvestment, addTransactions, learnRule, updateAccount, updateInvestment } from '@/data/actions'
 import { getDB, useDB } from '@/data/store'
 import { useMe } from '@/hooks/session-context'
 import { accountBalance } from '@/lib/finance'
@@ -17,8 +17,8 @@ import { applyMapping, guessMapping, parseCSV, type ColumnMapping } from '@/lib/
 import { readText } from '@/lib/importers/decode'
 import { parseOFX } from '@/lib/importers/ofx'
 import { parsePDF } from '@/lib/importers/pdf'
-import { buildReview, type ReviewRow } from '@/lib/importers/review'
-import { dayMonth, formatBRL } from '@/lib/format'
+import { buildReview, INVESTMENT_CATEGORY, investmentCategoryId, type ReviewRow } from '@/lib/importers/review'
+import { dayMonth, formatBRL, normalizeText } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 /**
@@ -343,18 +343,59 @@ function ReviewStep({
     return accountBalance(account, db) + delta
   }, [account, db, selected])
 
+  const invCatId = investmentCategoryId(db)
+  const investmentCount = selected.filter((r) => r.asInvestment).length
+
+  /** Liga ou desliga a linha como investimento, trocando a categoria junto. */
+  const toggleInvestment = (r: ReviewRow) =>
+    patch(r.key, r.asInvestment ? { asInvestment: false, categoryId: r.baseCategory } : { asInvestment: true, categoryId: invCatId ?? r.categoryId })
+
   const confirm = () => {
     for (const r of selected) {
+      if (r.asInvestment) continue
       const original = step.rows.find((o) => o.key === r.key)
       if (original && original.categoryId !== r.categoryId) learnRule(r.description, r.categoryId)
     }
+
+    // Investimentos: categoria "Investimentos" (criada se faltar) e soma/desconto na aba Investimentos.
+    const invRows = selected.filter((r) => r.asInvestment && r.investment)
+    let categoryForInvestments = invCatId
+    if (invRows.length && !categoryForInvestments) categoryForInvestments = addCategory(INVESTMENT_CATEGORY, '#c79d8b').id
+    const linkedTo = new Map<string, string>()
+    const groups = new Map<string, ReviewRow[]>()
+    for (const r of invRows) {
+      const k = `${r.investment!.type}|${r.investment!.name}`
+      groups.set(k, [...(groups.get(k) ?? []), r])
+    }
+    for (const rows of groups.values()) {
+      const { type, name } = rows[0].investment!
+      const applied = rows.filter((r) => r.type === 'despesa').reduce((sum, r) => sum + r.cents, 0)
+      const redeemed = rows.filter((r) => r.type === 'receita').reduce((sum, r) => sum + r.cents, 0)
+      const lastDate = rows.map((r) => r.date).toSorted().at(-1)!
+      const existing = db.investments.find((i) => i.ownerId === me && i.type === type && normalizeText(i.name) === normalizeText(name))
+      let id = existing?.id
+      if (existing) {
+        updateInvestment(existing.id, {
+          invested: Math.max(0, (existing.invested ?? existing.balance) + applied - redeemed),
+          balance: Math.max(0, existing.balance + applied - redeemed),
+          balanceDate: lastDate > existing.balanceDate ? lastDate : existing.balanceDate,
+        })
+      } else if (applied > 0) {
+        const net = Math.max(0, applied - redeemed)
+        id = addInvestment({ ownerId: me, name, type, institution: account?.name ?? '', invested: net, balance: net, balanceDate: lastDate }).id
+      }
+      // Resgate sem investimento cadastrado: entra só como receita, sem ligação.
+      if (id) for (const r of rows) linkedTo.set(r.key, id)
+    }
+
     addTransactions(
       selected.map((r) => ({
         type: r.type,
         amount: r.cents,
         date: r.date,
         description: r.description,
-        categoryId: r.categoryId,
+        categoryId: r.asInvestment && categoryForInvestments ? categoryForInvestments : r.categoryId,
+        investmentId: r.asInvestment ? linkedTo.get(r.key) : undefined,
         accountId,
         ownerId: me,
         source: step.source,
@@ -364,7 +405,10 @@ function ReviewStep({
       })),
     )
     if (step.bankBalance) updateAccount(accountId, { bankBalance: step.bankBalance })
-    toast.success(`${selected.length} ${selected.length === 1 ? 'lançamento importado' : 'lançamentos importados'}`)
+    toast.success(
+      `${selected.length} ${selected.length === 1 ? 'lançamento importado' : 'lançamentos importados'}` +
+        (investmentCount ? `, ${investmentCount} em Investimentos` : ''),
+    )
     onDone()
   }
 
@@ -376,7 +420,9 @@ function ReviewStep({
           {counts.novo} novos
           {counts.duplicado ? `, ${counts.duplicado} possíveis duplicados` : ''}
           {counts.importado ? `, ${counts.importado} já importados (ignorados)` : ''}
-          {step.skipped ? `, ${step.skipped} linhas sem data ou valor` : ''}. Ajuste as categorias e escolha o que entra.
+          {step.skipped ? `, ${step.skipped} linhas sem data ou valor` : ''}
+          {investmentCount ? `, ${investmentCount} ${investmentCount === 1 ? 'investimento reconhecido' : 'investimentos reconhecidos'}` : ''}. Ajuste as categorias e
+          escolha o que entra.
         </DialogDescription>
       </DialogHeader>
 
@@ -424,18 +470,28 @@ function ReviewStep({
                       {r.recurringId ? `Quita ${r.recurringName}` : `Vincular a ${r.recurringName}`}
                     </Button>
                   ) : null}
+                  {r.investment && r.status !== 'importado' ? (
+                    <Button variant={r.asInvestment ? 'secondary' : 'ghost'} size="xs" aria-pressed={r.asInvestment} onClick={() => toggleInvestment(r)}>
+                      <TrendingUp data-icon="inline-start" />
+                      {r.asInvestment ? `${r.type === 'despesa' ? 'Aplicação' : 'Resgate'} · ${r.investment.name}` : `Marcar como investimento (${r.investment.name})`}
+                    </Button>
+                  ) : null}
                 </div>
               </div>
             </div>
             <div className="flex items-center gap-3 pl-7 sm:pl-0">
-              <SimpleSelect
-                aria-label="Categoria"
-                className="w-40"
-                value={r.categoryId}
-                onChange={(v) => patch(r.key, { categoryId: v })}
-                options={categoryOptions}
-                disabled={r.status === 'importado'}
-              />
+              {r.asInvestment ? (
+                <span className="w-40 truncate text-sm text-muted-foreground">{INVESTMENT_CATEGORY}</span>
+              ) : (
+                <SimpleSelect
+                  aria-label="Categoria"
+                  className="w-40"
+                  value={r.categoryId}
+                  onChange={(v) => patch(r.key, { categoryId: v })}
+                  options={categoryOptions}
+                  disabled={r.status === 'importado'}
+                />
+              )}
               <span className={cn('w-28 text-right text-sm tabular-nums', r.type === 'receita' ? 'text-pos' : 'text-neg')}>
                 {r.type === 'receita' ? '+' : '−'} {formatBRL(r.cents)}
               </span>

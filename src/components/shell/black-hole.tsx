@@ -96,7 +96,8 @@ function StillImage({ layout, stage, bg }: { layout: StageLayout; stage: Stage; 
   const fh = frame?.[layout]
   // Quadro: altura fixa e laterais fundidas. Senão, largura que cobre a tela nos dois sentidos.
   const w = fh ? `${((fh * 100 * width) / height).toFixed(2)}vh` : `max(${k * 100}vw, ${((k * 100 * width) / height).toFixed(2)}vh)`
-  const fade = fh ? 'linear-gradient(90deg, transparent, #000 32%, #000 68%, transparent)' : undefined
+  // só as bordas se fundem no fundo; o miolo da gravura fica inteiro
+  const fade = fh ? 'linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent)' : undefined
   return (
     <>
       <div className="absolute" style={{ left: `${stage.cx * 100}%`, top: `${stage.cy * 100}%` }}>

@@ -1,9 +1,8 @@
 import type { LucideIcon } from 'lucide-react'
-import { ChartPie, Landmark, Orbit, ReceiptText, Repeat, Tags, Target, TrendingUp } from 'lucide-react'
+import { ChartPie, Landmark, LayoutDashboard, ReceiptText, Repeat, Tags, Target, TrendingUp } from 'lucide-react'
 
 /**
- * Abas do app. A ordem define a numeração do HUD (01 / 08) e a ordem dos raios.
- * Cada aba exceto o Início vira um raio saindo do buraco negro.
+ * Abas do app, na ordem do menu (lateral no computador, barra inferior e "Mais" no celular).
  */
 export type TabId = 'inicio' | 'lancamentos' | 'recorrentes' | 'relatorios' | 'metas' | 'investimentos' | 'contas' | 'categorias'
 
@@ -15,7 +14,7 @@ export interface TabConfig {
 }
 
 export const TABS: readonly TabConfig[] = [
-  { id: 'inicio', name: 'Início', path: '/', icon: Orbit },
+  { id: 'inicio', name: 'Início', path: '/', icon: LayoutDashboard },
   { id: 'lancamentos', name: 'Lançamentos', path: '/lancamentos', icon: ReceiptText },
   { id: 'recorrentes', name: 'Recorrentes', path: '/recorrentes', icon: Repeat },
   { id: 'relatorios', name: 'Relatórios', path: '/relatorios', icon: ChartPie },
@@ -25,15 +24,9 @@ export const TABS: readonly TabConfig[] = [
   { id: 'categorias', name: 'Categorias', path: '/categorias', icon: Tags },
 ]
 
-/** Raios = todas as abas menos o Início. */
+/** Todas as abas menos o Início (cada uma tem sua rota). */
 export const RAYS = TABS.filter((t) => t.path !== '/')
 
-/** Número da funcionalidade (01 = Lançamentos); o Início não conta. */
-export function tabNumber(tab: TabConfig) {
-  return String(Math.max(1, RAYS.findIndex((r) => r.id === tab.id) + 1)).padStart(2, '0')
-}
-
-export const TAB_COUNT = String(RAYS.length).padStart(2, '0')
 
 export function tabByPath(pathname: string) {
   return TABS.find((t) => t.path !== '/' && pathname.startsWith(t.path)) ?? TABS[0]

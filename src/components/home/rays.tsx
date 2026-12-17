@@ -107,6 +107,8 @@ export function Rays({ layout, labels, selected, launching, retractFrom, onSelec
       labelOn: cssVar('--lf-ray-label-on') || cssVar('--lf-signal'),
       labelOff: cssVar('--lf-ray-label-off') || cssVar('--lf-muted'),
       labelGlow: cssVar('--lf-ray-label-glow'),
+      labelBg: cssVar('--lf-ray-label-bg'),
+      halo: cssVar('--lf-ray-halo'),
       mono: cssVar('--lf-font-mono'),
       launchMs: parseFloat(cssVar('--lf-dur-launch')) || 0,
     }
@@ -187,12 +189,16 @@ export function Rays({ layout, labels, selected, launching, retractFrom, onSelec
         g.addColorStop(1, colors.ray[3])
 
         ctx.save()
-        ctx.globalAlpha = (isA || isExt ? 0.95 : 0.35) * vis
+        // com halo (Paraíso): raio escuro com um contorno de luz, legível sobre a gravura e sobre o fundo escuro
+        ctx.globalAlpha = (isA || isExt ? 0.95 : colors.halo ? 0.7 : 0.35) * vis
         ctx.strokeStyle = g
-        ctx.lineWidth = isA || isExt ? 2 + ext : 1
+        ctx.lineWidth = isA || isExt ? 2 + ext : colors.halo ? 1.4 : 1
         if (isA || isExt) {
           ctx.shadowColor = `rgba(${colors.fire},0.95)`
           ctx.shadowBlur = 14 + 22 * ext
+        } else if (colors.halo) {
+          ctx.shadowColor = colors.halo
+          ctx.shadowBlur = 6
         }
         ctx.beginPath()
         ctx.moveTo(x0, y0)
@@ -220,21 +226,35 @@ export function Rays({ layout, labels, selected, launching, retractFrom, onSelec
         ctx.fillStyle = isA ? colors.labelOn : colors.labelOff
         if (colors.labelGlow) {
           ctx.shadowColor = colors.labelGlow
-          ctx.shadowBlur = 8
+          ctx.shadowBlur = 10
         }
         if ('letterSpacing' in ctx) (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = '0.12em'
         const text = (isA ? '| ' : '') + label.toUpperCase() + (isA ? ' |' : '')
         const tw = ctx.measureText(text).width
+        // fundo claro só atrás do nome selecionado (Paraíso)
+        if (colors.labelBg && isA) {
+          const fill = ctx.fillStyle
+          ctx.shadowBlur = 0
+          ctx.fillStyle = colors.labelBg
+          ctx.beginPath()
+          if (geo.dir === 'right') ctx.roundRect(lx + 9, ly - geo.font / 2 - 6, tw + 12, geo.font + 12, 4)
+          else ctx.roundRect(lx - tw / 2 - 7, ly + 9, tw + 12, geo.font + 11, 4)
+          ctx.fill()
+          ctx.fillStyle = fill
+          if (colors.labelGlow) ctx.shadowBlur = 10
+        }
         let box: Hit['box']
         if (geo.dir === 'right') {
           ctx.textAlign = 'left'
           ctx.textBaseline = 'middle'
           ctx.fillText(text, lx + 16, ly)
+          if (!isA && colors.labelGlow) ctx.fillText(text, lx + 16, ly) // halo mais forte
           box = { x: lx - 12, y: ly - 14, w: tw + 32, h: 28 }
         } else {
           ctx.textAlign = 'center'
           ctx.textBaseline = 'top'
           ctx.fillText(text, lx, ly + 14)
+          if (!isA && colors.labelGlow) ctx.fillText(text, lx, ly + 14) // halo mais forte
           box = { x: lx - tw / 2 - 8, y: ly - 12, w: tw + 16, h: 40 }
         }
         ctx.restore()

@@ -35,6 +35,11 @@ export interface Transaction {
   importKey?: string
   /** Recorrente que este lançamento quita. */
   recurringId?: string
+  /**
+   * Investimento ligado. Despesa = aplicação: fica fora das saídas e do saldo do mês.
+   * Receita = resgate: conta como entrada normalmente.
+   */
+  investmentId?: string
   createdAt: number
 }
 
@@ -66,7 +71,7 @@ export interface Contribution {
   ownerId: UserId
 }
 
-export type InvestmentType = 'renda_fixa' | 'tesouro' | 'fundo' | 'acao' | 'fii' | 'cripto' | 'previdencia' | 'outro'
+export type InvestmentType = 'renda_fixa' | 'tesouro' | 'fundo' | 'acao' | 'fii' | 'cripto' | 'previdencia' | 'internacional' | 'outro'
 
 export interface Investment {
   id: string

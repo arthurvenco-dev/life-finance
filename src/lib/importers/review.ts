@@ -1,6 +1,7 @@
 import type { DB, Transaction } from '@/data/types'
 import { matchScore, suggestCategory } from '@/lib/finance'
 import { daysBetween, monthOf, normalizeText } from '@/lib/format'
+import { detectInvestment, type DetectedInvestment } from './investments'
 import type { ParsedRow } from './types'
 
 export type RowStatus = 'novo' | 'importado' | 'duplicado'
@@ -17,6 +18,18 @@ export interface ReviewRow extends ParsedRow {
   recurringName?: string
   importKey: string
   duplicateOf?: Transaction
+  /** Investimento reconhecido na descrição (CDB, Tesouro, ações...). */
+  investment?: DetectedInvestment
+  /** Entra como investimento (aplicação ou resgate). Começa ligado quando há detecção. */
+  asInvestment: boolean
+  /** Categoria a usar se a linha deixar de ser investimento. */
+  baseCategory: string
+}
+
+export const INVESTMENT_CATEGORY = 'Investimentos'
+
+export function investmentCategoryId(db: Pick<DB, 'categories'>) {
+  return db.categories.find((c) => normalizeText(c.name) === 'investimentos')?.id
 }
 
 export function importKeyOf(r: ParsedRow) {
@@ -33,6 +46,7 @@ export function buildReview(db: DB, rows: ParsedRow[], accountId: string, fallba
   const keys = new Set(accTx.map((t) => t.importKey).filter(Boolean))
   const usedRecurring = new Set(accTx.filter((t) => t.recurringId).map((t) => `${t.recurringId}|${monthOf(t.date)}`))
   const recurrings = db.recurrings.filter((r) => r.accountId === accountId)
+  const invCat = investmentCategoryId(db)
 
   return rows.map((r, i) => {
     const type = r.amount < 0 ? 'despesa' : 'receita'
@@ -46,6 +60,7 @@ export function buildReview(db: DB, rows: ParsedRow[], accountId: string, fallba
         )
     const status: RowStatus = already ? 'importado' : duplicateOf ? 'duplicado' : 'novo'
     const suggested = suggestCategory(db, r.description)
+    const investment = detectInvestment(r.description) ?? undefined
 
     // sugestão de vínculo com o checklist de recorrentes
     const fake = { ...r, type, amount: cents, accountId } as Transaction
@@ -68,7 +83,10 @@ export function buildReview(db: DB, rows: ParsedRow[], accountId: string, fallba
       cents,
       status,
       include: status === 'novo',
-      categoryId: suggested ?? rec?.categoryId ?? fallbackCategory,
+      categoryId: (investment && invCat) || (suggested ?? rec?.categoryId ?? fallbackCategory),
+      baseCategory: suggested ?? rec?.categoryId ?? fallbackCategory,
+      investment,
+      asInvestment: !!investment,
       suggestedCategory: !!suggested,
       recurringId: rec?.id,
       recurringName: rec?.name,

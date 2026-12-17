@@ -73,7 +73,7 @@ function Stat({ label, value }: { label: string; value: string }) {
 }
 
 /** | ARTHUR | — o nome abre o painel do perfil. */
-export function UserMenu({ align = 'start' }: { align?: 'start' | 'end' }) {
+export function UserMenu({ align = 'start', compact = false }: { align?: 'start' | 'end'; compact?: boolean }) {
   const { me, name, month, signOut } = useMe()
   const db = useDB()
   const label = name || 'Perfil'
@@ -87,11 +87,10 @@ export function UserMenu({ align = 'start' }: { align?: 'start' | 'end' }) {
 
   return (
     <div className="hud flex items-center gap-1">
-      <span aria-hidden>|</span>
       <Popover>
         <PopoverTrigger className="flex items-center gap-2 rounded-full py-0.5 pr-2 pl-0.5 uppercase transition-colors hover:text-foreground focus-visible:outline-none">
           <Avatar name={label} />
-          {label}
+          <span className={compact ? 'sr-only' : undefined}>{label}</span>
         </PopoverTrigger>
         <PopoverContent align={align} sideOffset={10} className="lf-profile w-80 gap-4 overflow-hidden p-0">
           {/* Cabeçalho com o fundo do tema esmaecido */}
@@ -135,7 +134,6 @@ export function UserMenu({ align = 'start' }: { align?: 'start' | 'end' }) {
           </div>
         </PopoverContent>
       </Popover>
-      <span aria-hidden>|</span>
       <OpenFinanceDialog open={ofOpen} onOpenChange={setOfOpen} />
     </div>
   )
@@ -147,7 +145,6 @@ export function MonthSwitch({ compact = false }: { compact?: boolean }) {
   const isCurrent = month === currentMonth()
   return (
     <div className="hud flex items-center gap-1">
-      <span aria-hidden>|</span>
       <Button variant="ghost" size="icon-xs" aria-label="Mês anterior" onClick={() => setMonth(addMonths(month, -1))}>
         <ChevronLeft />
       </Button>
@@ -169,7 +166,6 @@ export function MonthSwitch({ compact = false }: { compact?: boolean }) {
       >
         <ChevronRight />
       </Button>
-      <span aria-hidden>|</span>
     </div>
   )
 }
