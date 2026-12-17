@@ -16,21 +16,43 @@ import { accountBalance } from '@/lib/finance'
 import { applyMapping, guessMapping, parseCSV, type ColumnMapping } from '@/lib/importers/csv'
 import { readText } from '@/lib/importers/decode'
 import { parseOFX } from '@/lib/importers/ofx'
+import { parsePDF } from '@/lib/importers/pdf'
 import { buildReview, type ReviewRow } from '@/lib/importers/review'
 import { dayMonth, formatBRL } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
-/** Só extratos de texto: .ofx ou .csv, até 5 MB. */
+/**
+ * Extratos em PDF (até 15 MB), CSV ou OFX (até 5 MB). A checagem é pelo conteúdo, não pelo
+ * "tipo" que o aparelho informa: no celular um CSV chega como text/comma-separated-values,
+ * application/octet-stream ou sem tipo, e às vezes sem extensão no nome.
+ */
 const MAX_BYTES = 5 * 1024 * 1024
 const MAX_ROWS = 5000
-const ALLOWED_TYPES = ['', 'text/csv', 'application/csv', 'application/vnd.ms-excel', 'text/plain', 'application/x-ofx', 'application/ofx', 'application/octet-stream']
+const NOT_STATEMENT = /\.(xlsx?|ods|numbers|docx?|jpe?g|png|heic|webp|gif|zip|rar)$/i
+const MAX_PDF_BYTES = 15 * 1024 * 1024
 
 function checkFile(file: File): string | null {
-  if (!/\.(ofx|csv)$/i.test(file.name)) return 'Envie um extrato .ofx ou .csv.'
-  if (!ALLOWED_TYPES.includes(file.type)) return 'Tipo de arquivo não aceito. Envie um extrato .ofx ou .csv.'
+  if (NOT_STATEMENT.test(file.name)) {
+    return /\.(xlsx?|ods|numbers)$/i.test(file.name)
+      ? 'Planilha do Excel não é lida direto. No app do banco (ou no Excel), exporte/salve como CSV.'
+      : 'Esse arquivo não é um extrato. No app do banco, exporte o extrato em PDF, CSV ou OFX.'
+  }
   if (file.size === 0) return 'O arquivo está vazio.'
+  if (/\.pdf$/i.test(file.name)) return file.size > MAX_PDF_BYTES ? 'O PDF passa de 15 MB. Exporte um período menor.' : null
   if (file.size > MAX_BYTES) return 'O arquivo passa de 5 MB. Exporte um período menor.'
   return null
+}
+
+/** Texto com cara de binário (arquivo que não é extrato). */
+function looksBinary(text: string) {
+  const sample = text.slice(0, 4000)
+  if (sample.includes('\u0000')) return true
+  let odd = 0
+  for (let i = 0; i < sample.length; i++) {
+    const c = sample.charCodeAt(i)
+    if ((c >= 1 && c <= 8) || (c >= 14 && c <= 31)) odd++
+  }
+  return odd > sample.length * 0.02
 }
 
 type Step =
@@ -65,10 +87,19 @@ function ImportFlow({ onDone }: { onDone: () => void }) {
     const problem = checkFile(file)
     if (problem) return setError(problem)
     try {
+      const head = new Uint8Array(await file.slice(0, 5).arrayBuffer())
+      if (String.fromCharCode(...head) === '%PDF-') {
+        const rows = await parsePDF(file)
+        if (rows.length === 0) throw new Error('Não encontrei lançamentos nesse PDF. Se o banco permitir, exporte o extrato em CSV ou OFX.')
+        if (rows.length > MAX_ROWS) throw new Error(`O arquivo tem mais de ${MAX_ROWS} lançamentos. Exporte um período menor.`)
+        setStep({ kind: 'review', source: 'csv', rows: buildReview(getDB(), rows, accountId, fallbackCategory), skipped: 0 })
+        return
+      }
       const text = await readText(file)
-      if (text.includes('\u0000')) throw new Error('O arquivo não é um extrato de texto (OFX ou CSV).')
-      const isOFX = /\.ofx$/i.test(file.name)
-      if (isOFX && !/OFXHEADER|<OFX>/i.test(text)) throw new Error('O arquivo .ofx não tem o conteúdo de um extrato OFX.')
+      if (looksBinary(text)) throw new Error('O arquivo não é um extrato de texto. Exporte o extrato em CSV ou OFX.')
+      const hasOFX = /OFXHEADER|<OFX>/i.test(text)
+      if (/\.ofx$/i.test(file.name) && !hasOFX) throw new Error('O arquivo .ofx não tem o conteúdo de um extrato OFX.')
+      const isOFX = hasOFX
       if (isOFX) {
         const st = parseOFX(text)
         setStep({ kind: 'review', source: 'ofx', rows: buildReview(getDB(), st.rows, accountId, fallbackCategory), bankBalance: st.bankBalance, skipped: 0 })
@@ -76,6 +107,7 @@ function ImportFlow({ onDone }: { onDone: () => void }) {
         const rows = parseCSV(text)
         if (rows.length < 1) throw new Error('O arquivo está vazio.')
         if (rows.length > MAX_ROWS) throw new Error(`O arquivo tem mais de ${MAX_ROWS} linhas. Exporte um período menor.`)
+        if (!rows.some((r) => r.length >= 2)) throw new Error('Não encontrei colunas nesse arquivo. Confira se é o extrato em CSV (colunas separadas por ; ou ,).')
         setStep({ kind: 'map', rows, mapping: guessMapping(rows) })
       }
     } catch (e) {
@@ -104,7 +136,7 @@ function ImportFlow({ onDone }: { onDone: () => void }) {
       <div className="flex flex-col gap-5">
         <DialogHeader>
           <DialogTitle>Importar extrato</DialogTitle>
-          <DialogDescription>OFX ou CSV do seu banco. Você revisa tudo antes de importar.</DialogDescription>
+          <DialogDescription>PDF, CSV ou OFX do seu banco. Você revisa tudo antes de importar.</DialogDescription>
         </DialogHeader>
         <FieldGroup>
           <Field>
@@ -126,13 +158,13 @@ function ImportFlow({ onDone }: { onDone: () => void }) {
             )}
           >
             <FileUp className="size-6 text-signal" />
-            <span className="text-sm">Solte o arquivo aqui ou clique para escolher</span>
-            <span className="hud text-[10px]">.ofx · .csv</span>
+            <span className="text-sm">Toque para escolher o extrato (ou solte o arquivo aqui)</span>
+            <span className="hud text-[10px]">.pdf · .csv · .ofx</span>
           </button>
           <input
             ref={inputRef}
             type="file"
-            accept=".ofx,.csv,application/x-ofx,application/ofx,text/csv"
+            // Sem filtro de tipo: no celular o filtro escondia extratos válidos. O conteúdo é checado ao abrir.
             className="sr-only"
             tabIndex={-1}
             onChange={(e) => {
